@@ -294,7 +294,7 @@ export const StockView: React.FC = () => {
       </div>
 
       {/* Tabs Switcher */}
-      <div className="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 self-start max-w-md">
+      <div className="bg-slate-100 p-1 rounded-2xl flex flex-wrap sm:flex-nowrap items-center gap-1 self-start w-full sm:w-auto max-w-md">
         <button
           onClick={() => setActiveTab('inventory')}
           className={`flex-grow py-1.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
@@ -385,21 +385,23 @@ export const StockView: React.FC = () => {
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-5 text-right flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => openEditIng(item)}
-                            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                            title="Edit Bahan"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteIngredient(item)}
-                            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                            title="Hapus Bahan"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                        <td className="py-3.5 px-5 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => openEditIng(item)}
+                              className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                              title="Edit Bahan"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteIngredient(item)}
+                              className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              title="Hapus Bahan"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -700,8 +702,8 @@ export const StockView: React.FC = () => {
       {/* ==================== MODAL: TAMBAH BAHAN BAKU BARU ==================== */}
       {showIngModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/50">
+          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/50 shrink-0">
               <h5 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
                 <Package className="w-5 h-5 text-blue-600" />
                 <span>Tambah Bahan Baku Baru</span>
@@ -709,8 +711,8 @@ export const StockView: React.FC = () => {
               <button onClick={() => setShowIngModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
             </div>
             
-            <form onSubmit={handleCreateIngredient} className="p-6 space-y-4 text-xs font-semibold text-gray-700">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleCreateIngredient} className="p-4 sm:p-6 space-y-4 text-xs font-semibold text-gray-700 overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-gray-700 mb-1">Kode Bahan Baku (Opsional):</label>
                   <input
@@ -748,7 +750,7 @@ export const StockView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-gray-700 mb-1">Satuan Dasar (Unit):</label>
                   <select
@@ -777,7 +779,7 @@ export const StockView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-gray-700 mb-1">Biaya Estimasi per Unit:</label>
                   <input
@@ -825,8 +827,8 @@ export const StockView: React.FC = () => {
       {/* ==================== MODAL: EDIT BAHAN BAKU ==================== */}
       {showEditIngModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/50">
+          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/50 shrink-0">
               <h5 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
                 <Edit2 className="w-5 h-5 text-blue-600" />
                 <span>Edit Informasi Bahan Baku</span>
@@ -834,8 +836,8 @@ export const StockView: React.FC = () => {
               <button onClick={() => setShowEditIngModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
             </div>
             
-            <form onSubmit={handleEditIngredient} className="p-6 space-y-4 text-xs font-semibold text-gray-700">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleEditIngredient} className="p-4 sm:p-6 space-y-4 text-xs font-semibold text-gray-700 overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-gray-700 mb-1">Kode Bahan:</label>
                   <input
@@ -871,7 +873,7 @@ export const StockView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-gray-700 mb-1">Satuan Dasar (Unit):</label>
                   <select

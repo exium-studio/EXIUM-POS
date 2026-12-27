@@ -12,7 +12,7 @@ export const OfflineSyncBanner: React.FC = () => {
       <div className="px-4 py-2 bg-blue-600 text-white text-xs font-semibold flex items-center justify-between shadow-xs animate-in fade-in">
         <div className="flex items-center space-x-2">
           <Sparkles className="w-4 h-4 text-blue-200 animate-spin" />
-          <span>Pembaruan sistem Nusantara POS tersedia. Klik untuk menerapkan versi terbaru.</span>
+          <span>Pembaruan sistem WarkoPedia POS tersedia. Klik untuk menerapkan versi terbaru.</span>
         </div>
         <button
           onClick={updateApp}

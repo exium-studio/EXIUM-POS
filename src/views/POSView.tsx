@@ -556,57 +556,71 @@ export const POSView: React.FC<{ onOpenShiftModal: () => void }> = ({ onOpenShif
         </div>
 
         {/* Products Grid */}
-        <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3.5 pr-1 pb-16 lg:pb-0">
-          {filteredProducts.map((p) => {
-            const isOutOfStock = (p.stock_in_branch || 0) <= 0;
-            return (
-              <div
-                key={p.id}
-                onClick={() => !isOutOfStock && handleProductClick(p)}
-                className={`bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-2xs hover:shadow-md active:scale-98 transition-all cursor-pointer flex flex-col justify-between group ${
-                  isOutOfStock ? 'opacity-50 cursor-not-allowed' : 'hover:border-blue-500'
-                }`}
-              >
-                <div className="relative h-24 sm:h-32 bg-gray-100 overflow-hidden">
-                  <img
-                    src={p.image_url}
-                    alt={p.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    referrerPolicy="no-referrer"
-                  />
-                  {p.is_recipe_based && (
-                    <span className="absolute top-1.5 left-1.5 bg-[#1E293B]/90 text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md backdrop-blur-xs">
-                      BOM Resep
-                    </span>
-                  )}
-                  {isOutOfStock ? (
-                    <span className="absolute top-1.5 right-1.5 bg-red-600 text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md">
-                      Habis
-                    </span>
-                  ) : (
-                    <span className="absolute top-1.5 right-1.5 bg-green-600/90 text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md backdrop-blur-xs">
-                      Stok: {p.stock_in_branch}
-                    </span>
-                  )}
-                </div>
+        <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3.5 pr-1 pb-20 lg:pb-0 content-start">
+          {filteredProducts.length === 0 ? (
+            <div className="col-span-full flex flex-col items-center justify-center py-16 px-4 text-center bg-white rounded-2xl border border-dashed border-gray-200">
+              <UtensilsCrossed className="w-10 h-10 text-gray-300 mb-3" />
+              <p className="text-sm font-bold text-gray-800">
+                {products.length === 0 ? 'Belum ada menu terdaftar' : 'Menu tidak ditemukan'}
+              </p>
+              <p className="text-xs text-gray-400 mt-1 max-w-xs">
+                {products.length === 0
+                  ? 'Tambahkan menu dan bahan baku di menu Katalog & Resep untuk mulai berjualan.'
+                  : 'Coba ubah kata kunci pencarian atau pilih kategori lain.'}
+              </p>
+            </div>
+          ) : (
+            filteredProducts.map((p) => {
+              const isOutOfStock = (p.stock_in_branch || 0) <= 0;
+              return (
+                <div
+                  key={p.id}
+                  onClick={() => !isOutOfStock && handleProductClick(p)}
+                  className={`bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-2xs hover:shadow-md active:scale-98 transition-all cursor-pointer flex flex-col justify-between group ${
+                    isOutOfStock ? 'opacity-50 cursor-not-allowed' : 'hover:border-blue-500'
+                  }`}
+                >
+                  <div className="relative h-24 sm:h-32 bg-gray-100 overflow-hidden">
+                    <img
+                      src={p.image_url}
+                      alt={p.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      referrerPolicy="no-referrer"
+                    />
+                    {p.is_recipe_based && (
+                      <span className="absolute top-1.5 left-1.5 bg-[#1E293B]/90 text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md backdrop-blur-xs">
+                        BOM Resep
+                      </span>
+                    )}
+                    {isOutOfStock ? (
+                      <span className="absolute top-1.5 right-1.5 bg-red-600 text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md">
+                        Habis
+                      </span>
+                    ) : (
+                      <span className="absolute top-1.5 right-1.5 bg-green-600/90 text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md backdrop-blur-xs">
+                        Stok: {p.stock_in_branch}
+                      </span>
+                    )}
+                  </div>
 
-                <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h4 className="font-bold text-[#1E293B] text-xs sm:text-sm line-clamp-1 leading-snug">{p.name}</h4>
-                    <p className="text-[9px] sm:text-[10px] text-gray-400 font-mono mt-0.5">{p.code}</p>
-                  </div>
-                  <div className="mt-2.5 flex items-center justify-between">
-                    <span className="font-black text-[#1E293B] text-xs sm:text-sm">
-                      Rp {p.base_price.toLocaleString('id-ID')}
-                    </span>
-                    <button className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs sm:text-sm hover:bg-blue-600 hover:text-white transition-colors">
-                      +
-                    </button>
+                  <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h4 className="font-bold text-[#1E293B] text-xs sm:text-sm line-clamp-1 leading-snug">{p.name}</h4>
+                      <p className="text-[9px] sm:text-[10px] text-gray-400 font-mono mt-0.5">{p.code}</p>
+                    </div>
+                    <div className="mt-2.5 flex items-center justify-between">
+                      <span className="font-black text-[#1E293B] text-xs sm:text-sm tabular-nums">
+                        Rp {p.base_price.toLocaleString('id-ID')}
+                      </span>
+                      <button className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs sm:text-sm hover:bg-blue-600 hover:text-white transition-colors">
+                        +
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
 
         {/* Mobile Floating Cart Summary Button */}
@@ -966,7 +980,7 @@ export const POSView: React.FC<{ onOpenShiftModal: () => void }> = ({ onOpenShif
                   <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">
                     Varian Ukuran / Suhu
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {customizeProduct.variants.map((v) => (
                       <button
                         key={v.id}
@@ -992,7 +1006,7 @@ export const POSView: React.FC<{ onOpenShiftModal: () => void }> = ({ onOpenShif
                 <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">
                   Tambahan / Modifiers
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {modifiers.map((m) => {
                     const isSelected = selectedModifiers.some((sm) => sm.id === m.id);
                     return (

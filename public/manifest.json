@@ -1,6 +1,6 @@
 {
-  "name": "Nusantara POS Enterprise",
-  "short_name": "Nusantara POS",
+  "name": "WarkoPedia POS",
+  "short_name": "WarkoPedia POS",
   "description": "Aplikasi Point of Sales Multi-Cabang, Manajemen Stok Resep, KDS Realtime, dan Kasir Offline-First",
   "start_url": "/",
   "scope": "/",

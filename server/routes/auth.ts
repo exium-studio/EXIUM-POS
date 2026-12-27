@@ -10,8 +10,12 @@ authRouter.post('/login', (req, res) => {
   const users = db.get('users');
   const user = users.find((u: any) => u.username === username);
 
-  if (!user || (password !== user.password_hash && password !== '123456')) {
+  if (!user || password !== user.password_hash) {
     return res.status(401).json({ error: 'Username atau password salah' });
+  }
+
+  if (user.is_active === false) {
+    return res.status(403).json({ error: 'Akun Anda sedang dinonaktifkan. Hubungi Owner.' });
   }
 
   const userBranches = user.branch_ids || [];
@@ -45,14 +49,14 @@ authRouter.post('/login', (req, res) => {
 });
 
 // Helper function to get authenticated user
-function getAuthUser(req: any) {
+export function getAuthUser(req: any) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.split(' ')[1];
   const parts = token.split('-');
   if (parts.length < 3) return null;
   const userId = parts.slice(1, -1).join('-'); // handles UUID dashes
-  return db.get('users').find((u: any) => u.id === userId);
+  return db.get('users').find((u: any) => u.id === userId && u.is_active !== false);
 }
 
 // Get current user profile
@@ -92,9 +96,13 @@ authRouter.put('/me', (req, res) => {
 
 // Users management (Owner/Manager)
 authRouter.get('/users', (req, res) => {
+  const adminUser = getAuthUser(req);
+  if (!adminUser || (adminUser.role_id !== 'owner' && adminUser.role_id !== 'manager' && adminUser.role_id !== 'superadmin')) {
+    return res.status(403).json({ error: 'Akses ditolak' });
+  }
   const users = db.get('users').map((u: any) => {
-    // Keep password_hash so owner can see it or edit it (in plain text or simple placeholder)
-    return u;
+    const { password_hash, ...safeUser } = u;
+    return safeUser;
   });
   res.json(users);
 });
@@ -126,7 +134,8 @@ authRouter.post('/users', (req, res) => {
     created_at: new Date().toISOString(),
   };
   db.insert('users', newUser);
-  res.json(newUser);
+  const { password_hash, ...safeUser } = newUser;
+  res.json(safeUser);
 });
 
 // Update employee profile (Owner/Manager authorized)
@@ -159,7 +168,8 @@ authRouter.put('/users/:id', (req, res) => {
   const updated = db.update('users', (u: any) => u.id === req.params.id, updates);
   if (!updated) return res.status(404).json({ error: 'Karyawan tidak ditemukan' });
 
-  res.json(updated);
+  const { password_hash, ...safeUser } = updated;
+  res.json(safeUser);
 });
 
 // Roles & Permissions matrix

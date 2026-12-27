@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePWA } from '../lib/pwa';
 import { api } from '../lib/api';
+import { localDB } from '../lib/db';
 import { useToast } from '../context/ToastContext';
 import { bluetoothPrinter } from '../lib/bluetoothPrinter';
 import {
@@ -29,17 +30,20 @@ import {
   Eye,
   Bluetooth,
   Wifi,
+  RotateCcw,
+  AlertTriangle,
 } from 'lucide-react';
 
 export const SettingsView: React.FC = () => {
-  const { activeBranch, activeBranchId, refreshBranches, branches, user, logout, updateUser } = useAuth();
+  const { activeBranch, activeBranchId, setActiveBranchId, refreshBranches, branches, user, logout, updateUser } = useAuth();
   const { isInstallable, isInstalled, isUpdateAvailable, installApp, getCacheSize, clearAppCache } = usePWA();
   const { showToast } = useToast();
   
   const isOwnerOrManager = user?.role_id === 'owner' || user?.role_id === 'manager';
+  const isOwner = user?.role_id === 'owner';
 
   // Navigation: persist activeSubTab in localStorage
-  const [activeSubTab, setActiveSubTab] = useState<'profile' | 'general' | 'branches' | 'employees'>(() => {
+  const [activeSubTab, setActiveSubTab] = useState<'profile' | 'general' | 'branches' | 'employees' | 'reset'>(() => {
     return (localStorage.getItem('pos_active_sub_tab') as any) || 'profile';
   });
 
@@ -88,6 +92,17 @@ export const SettingsView: React.FC = () => {
   const [showEditBranchModal, setShowEditBranchModal] = useState<boolean>(false);
   const [showUserModal, setShowUserModal] = useState<boolean>(false);
   const [showEditUserModal, setShowEditUserModal] = useState<boolean>(false);
+  const [showProductionResetModal, setShowProductionResetModal] = useState<boolean>(false);
+
+  // Production Reset Form State
+  const [resetStoreName, setResetStoreName] = useState('');
+  const [resetOwnerFullName, setResetOwnerFullName] = useState('');
+  const [resetOwnerUsername, setResetOwnerUsername] = useState('');
+  const [resetOwnerEmail, setResetOwnerEmail] = useState('');
+  const [resetOwnerNewPassword, setResetOwnerNewPassword] = useState('');
+  const [resetCurrentPassword, setResetCurrentPassword] = useState('');
+  const [resetConfirmed, setResetConfirmed] = useState(false);
+  const [isResettingProduction, setIsResettingProduction] = useState(false);
 
   // Add Branch Form State
   const [newBranchName, setNewBranchName] = useState('');
@@ -150,6 +165,13 @@ export const SettingsView: React.FC = () => {
     if (user) {
       setProfileName(user.full_name || '');
       setProfileUsername(user.username || '');
+      setResetOwnerFullName((prev) => prev || user.full_name || 'Owner');
+      setResetOwnerUsername((prev) => prev || user.username || 'owner');
+      setResetOwnerEmail((prev) => prev || user.email || '');
+    }
+
+    if (activeBranch && !resetStoreName) {
+      setResetStoreName(activeBranch.name || 'Outlet Utama');
     }
 
     if (activeBranch) {
@@ -402,6 +424,79 @@ export const SettingsView: React.FC = () => {
     }
   };
 
+  const openProductionResetModal = () => {
+    setResetStoreName(activeBranch?.name || 'Outlet Utama');
+    setResetOwnerFullName(user?.full_name || 'Owner');
+    setResetOwnerUsername(user?.username || 'owner');
+    setResetOwnerEmail(user?.email || '');
+    setResetOwnerNewPassword('');
+    setResetCurrentPassword('');
+    setResetConfirmed(false);
+    setShowProductionResetModal(true);
+  };
+
+  const handleProductionReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetConfirmed) {
+      showToast('Centang konfirmasi terlebih dahulu sebelum mereset sistem', 'error');
+      return;
+    }
+    if (!resetCurrentPassword) {
+      showToast('Masukkan kata sandi Owner saat ini untuk verifikasi', 'error');
+      return;
+    }
+    if (resetOwnerNewPassword && resetOwnerNewPassword.trim().length < 6) {
+      showToast('Kata sandi baru minimal 6 karakter', 'error');
+      return;
+    }
+
+    setIsResettingProduction(true);
+    try {
+      const res = await api.post('/system/production-reset', {
+        current_password: resetCurrentPassword,
+        store_name: resetStoreName.trim() || 'Outlet Utama',
+        owner_full_name: resetOwnerFullName.trim() || 'Owner',
+        owner_username: resetOwnerUsername.trim() || 'owner',
+        owner_email: resetOwnerEmail.trim(),
+        new_password: resetOwnerNewPassword.trim() || undefined,
+      });
+
+      // Clear local IndexedDB offline caches so zero demo items remain on device
+      await Promise.all([
+        localDB.products.clear(),
+        localDB.categories.clear(),
+        localDB.ingredients.clear(),
+        localDB.dining_tables.clear(),
+        localDB.shifts.clear(),
+        localDB.sync_queue.clear(),
+      ]).catch(() => {});
+
+      localStorage.removeItem('pos_customer_name');
+
+      if (res.token && res.user) {
+        localStorage.setItem('pos_token', res.token);
+        localStorage.setItem('pos_user', JSON.stringify(res.user));
+        updateUser(res.user);
+      }
+
+      await refreshBranches();
+      if (res.branches?.[0]?.id) {
+        setActiveBranchId(res.branches[0].id);
+      }
+
+      setShowProductionResetModal(false);
+      setResetCurrentPassword('');
+      setResetOwnerNewPassword('');
+      setResetConfirmed(false);
+      setActiveSubTab('profile');
+      showToast(res.message || 'Sistem berhasil direset ke mode produksi!', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Gagal mereset sistem ke mode produksi', 'error');
+    } finally {
+      setIsResettingProduction(false);
+    }
+  };
+
   // Add Branch Submit
   const handleAddBranch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -608,19 +703,19 @@ export const SettingsView: React.FC = () => {
   return (
     <div className="flex-grow bg-[#F8FAFC] overflow-y-auto p-4 sm:p-6 space-y-6">
       {/* Header and Sub Tabs Navigation */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 pb-5">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-          <h2 className="text-xl font-black text-gray-900 tracking-tight">Pengaturan & Profil Pengguna</h2>
+          <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">Pengaturan &amp; Profil Pengguna</h2>
           <p className="text-xs text-gray-500 font-medium mt-0.5">
             Atur informasi pribadi Anda, atau konfigurasikan administrasi cabang dan karyawan.
           </p>
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex bg-slate-200/60 p-1 rounded-xl shrink-0">
+        <div className="flex flex-wrap sm:flex-nowrap gap-1 bg-slate-200/60 p-1 rounded-xl w-full lg:w-auto overflow-x-auto">
           <button
             onClick={() => setActiveSubTab('profile')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
               activeSubTab === 'profile' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600 hover:text-slate-800'
             }`}
           >
@@ -632,15 +727,15 @@ export const SettingsView: React.FC = () => {
             <>
               <button
                 onClick={() => setActiveSubTab('general')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   activeSubTab === 'general' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600 hover:text-slate-800'
                 }`}
               >
-                Umum & PWA
+                Umum &amp; PWA
               </button>
               <button
                 onClick={() => setActiveSubTab('branches')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeSubTab === 'branches' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600 hover:text-slate-800'
                 }`}
               >
@@ -652,12 +747,23 @@ export const SettingsView: React.FC = () => {
           {(isOwnerOrManager || user?.role_id === 'superadmin') && (
             <button
               onClick={() => setActiveSubTab('employees')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                 activeSubTab === 'employees' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600 hover:text-slate-800'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
               <span>Karyawan</span>
+            </button>
+          )}
+          {isOwner && (
+            <button
+              onClick={() => setActiveSubTab('reset')}
+              className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeSubTab === 'reset' ? 'bg-red-600 text-white shadow-xs' : 'text-red-600 hover:bg-red-50'
+              }`}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Produksi</span>
             </button>
           )}
         </div>
@@ -667,7 +773,7 @@ export const SettingsView: React.FC = () => {
       {activeSubTab === 'profile' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl">
           {/* Card User Detail */}
-          <div className="bg-slate-900 rounded-3xl p-6 text-white flex flex-col items-center text-center justify-center border border-slate-800 shadow-xl relative overflow-hidden h-72">
+          <div className="bg-slate-900 rounded-3xl p-6 text-white flex flex-col items-center text-center justify-center border border-slate-800 shadow-xl relative overflow-hidden min-h-60 sm:h-72">
             <div className="absolute top-[-20%] left-[-20%] w-[50%] h-[50%] bg-blue-500/10 rounded-full blur-[60px]" />
             <div className="w-20 h-20 rounded-full bg-blue-600 border-2 border-slate-700 flex items-center justify-center font-black text-2xl text-white shadow-lg relative z-10">
               {user?.full_name?.charAt(0) || 'U'}
@@ -1002,18 +1108,18 @@ export const SettingsView: React.FC = () => {
                   <span className="font-mono font-bold text-gray-900">{cacheSize}</span>
                 </div>
 
-                <div className="flex space-x-2 pt-1">
+                <div className="flex flex-col sm:flex-row gap-2 pt-1">
                   <button
                     onClick={handleClearCache}
                     disabled={clearing}
-                    className="flex-1 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs transition-colors flex items-center justify-center space-x-1 cursor-pointer"
+                    className="flex-1 py-2.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs transition-colors flex items-center justify-center space-x-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Hapus Cache</span>
                   </button>
                   <button
                     onClick={() => window.location.reload()}
-                    className="flex-1 py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-xl font-bold text-xs transition-colors flex items-center justify-center space-x-1 cursor-pointer"
+                    className="flex-1 py-2.5 px-3 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-xl font-bold text-xs transition-colors flex items-center justify-center space-x-1 cursor-pointer"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Reload App</span>
@@ -1021,6 +1127,30 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {isOwner && (
+              <div className="bg-white rounded-2xl border border-red-200 shadow-xs p-5 sm:p-6 space-y-4">
+                <div className="flex items-center justify-between gap-3 border-b border-red-100 pb-3">
+                  <div className="flex items-center space-x-2">
+                    <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                    <h4 className="font-bold text-gray-900 text-sm">Reset Sistem (Siap Produksi)</h4>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-600 leading-relaxed">
+                  Hapus seluruh data simulasi/demo (transaksi, open bill, menu, stok, meja, member, akuntansi, cabang tambahan, dan akun non-owner) serta sisakan <strong>1 akun Owner</strong> untuk mulai operasional produksi dari nol.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <button
+                    type="button"
+                    onClick={openProductionResetModal}
+                    className="flex-1 py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Segalanya (Sisakan 1 Owner)</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Live receipt preview column */}
@@ -1255,12 +1385,12 @@ export const SettingsView: React.FC = () => {
       {/* ==================== SUBTAB: BRANCHES ==================== */}
       {activeSubTab === 'branches' && isOwnerOrManager && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h4 className="font-bold text-slate-800 text-sm">Daftar Cabang Aktif</h4>
             {user?.role_id === 'owner' && (
               <button
                 onClick={() => setShowBranchModal(true)}
-                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tambah Cabang</span>
@@ -1273,7 +1403,7 @@ export const SettingsView: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-gray-200 text-slate-500 font-bold uppercase tracking-wider">
+                  <tr className="bg-slate-50 border-b border-gray-200 text-slate-500 font-bold uppercase tracking-wider whitespace-nowrap">
                     <th className="p-4">Kode</th>
                     <th className="p-4">Nama Cabang</th>
                     <th className="p-4">Alamat</th>
@@ -1286,29 +1416,31 @@ export const SettingsView: React.FC = () => {
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                   {branches.map((b) => (
                     <tr key={b.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="p-4">
+                      <td className="p-4 whitespace-nowrap">
                         <span className="px-2.5 py-0.5 bg-blue-50 border border-blue-200 text-blue-700 rounded-full font-black text-[9px] uppercase tracking-wider">
                           {b.code}
                         </span>
                       </td>
-                      <td className="p-4 font-bold text-slate-900">{b.name}</td>
+                      <td className="p-4 font-bold text-slate-900 whitespace-nowrap">{b.name}</td>
                       <td className="p-4 max-w-[200px] truncate" title={b.address}>
-                        {b.address}
+                        {b.address || '-'}
                       </td>
-                      <td className="p-4">
+                      <td className="p-4 whitespace-nowrap">
                         <span className="block font-semibold text-slate-800">{b.phone || '-'}</span>
                         <span className="text-[10px] text-slate-400 block">{b.email || '-'}</span>
                       </td>
-                      <td className="p-4 flex items-center gap-1.5 pt-5">
-                        <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>{b.operating_hours || '07:00 - 22:00'}</span>
+                      <td className="p-4 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{b.operating_hours || '07:00 - 22:00'}</span>
+                        </div>
                       </td>
-                      <td className="p-4">
+                      <td className="p-4 whitespace-nowrap">
                         <span className={`px-2 py-0.5 text-[9px] font-bold rounded-full ${b.is_active !== false ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-slate-100 text-slate-500'}`}>
                           {b.is_active !== false ? 'Aktif' : 'Nonaktif'}
                         </span>
                       </td>
-                      <td className="p-4 text-center">
+                      <td className="p-4 text-center whitespace-nowrap">
                         <button
                           onClick={() => openEditBranch(b)}
                           className="p-2 bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 rounded-xl transition-colors cursor-pointer"
@@ -1329,11 +1461,11 @@ export const SettingsView: React.FC = () => {
       {/* ==================== SUBTAB: EMPLOYEES ==================== */}
       {activeSubTab === 'employees' && (isOwnerOrManager || user?.role_id === 'superadmin') && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h4 className="font-bold text-slate-800 text-sm">Manajemen Akun Karyawan</h4>
             <button
               onClick={() => setShowUserModal(true)}
-              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
             >
               <UserPlus className="w-4 h-4" />
               <span>Tambah Karyawan</span>
@@ -1419,20 +1551,81 @@ export const SettingsView: React.FC = () => {
         </div>
       )}
 
+      {/* ==================== SUBTAB: RESET PRODUKSI ==================== */}
+      {activeSubTab === 'reset' && isOwner && (
+        <div className="max-w-3xl space-y-6">
+          <div className="bg-white rounded-3xl border border-red-200 shadow-xs overflow-hidden">
+            <div className="p-5 sm:p-6 bg-red-50/70 border-b border-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-gray-900">Reset Total ke Mode Produksi (Production Ready)</h3>
+                  <p className="text-xs text-red-700 font-medium mt-0.5">
+                    Bersihkan seluruh data simulasi dan mulai operasional bisnis nyata dengan 1 akun Owner.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-5 sm:p-6 space-y-5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-red-50/40 border border-red-100 space-y-2">
+                  <p className="font-black text-red-900 uppercase tracking-wider text-[11px]">Data yang Akan Dihapus</p>
+                  <ul className="space-y-1.5 text-gray-700 font-medium">
+                    <li>• Semua transaksi, order, open bill &amp; riwayat shift</li>
+                    <li>• Semua menu produk, resep BOM, bahan baku &amp; stok</li>
+                    <li>• Semua supplier, PO, denah meja QR &amp; absensi</li>
+                    <li>• Semua member loyalty, promo &amp; jurnal akuntansi</li>
+                    <li>• Semua cabang tambahan &amp; akun staf/demo non-owner</li>
+                  </ul>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+                  <p className="font-black text-emerald-900 uppercase tracking-wider text-[11px]">Data yang Dipertahankan</p>
+                  <ul className="space-y-1.5 text-gray-700 font-medium">
+                    <li>• <strong>1 Akun Owner</strong> (akses penuh sistem)</li>
+                    <li>• <strong>1 Outlet Utama</strong> sebagai cabang awal</li>
+                    <li>• Kategori menu dasar &amp; konversi satuan</li>
+                    <li>• Daftar peran (role), izin akses &amp; Bagan Akun (COA)</li>
+                    <li>• Data demo tidak akan muncul kembali saat restart</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-gray-100">
+                <p className="text-[11px] text-gray-500 font-medium">
+                  Anda dapat menyesuaikan nama outlet dan kata sandi baru Owner pada langkah konfirmasi berikutnya.
+                </p>
+                <button
+                  type="button"
+                  onClick={openProductionResetModal}
+                  className="px-5 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-xs shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Reset Segalanya &amp; Sisakan 1 Owner</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ==================== MODAL: ADD BRANCH ==================== */}
       {showBranchModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+            <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <h5 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
                 <Building2 className="w-5 h-5 text-blue-600" />
                 <span>Buat Cabang / Outlet Baru</span>
               </h5>
-              <button onClick={() => setShowBranchModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
+              <button onClick={() => setShowBranchModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer p-1">✕</button>
             </div>
             
-            <form onSubmit={handleAddBranch} className="p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleAddBranch} className="p-5 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Nama Cabang (Wajib):</label>
                   <input
@@ -1467,7 +1660,7 @@ export const SettingsView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Nomor Telepon:</label>
                   <input
@@ -1490,7 +1683,7 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 bg-slate-50 border border-slate-200 p-3 rounded-2xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 p-3 rounded-2xl">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Jam Buka:</label>
                   <input
@@ -1511,7 +1704,7 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Pajak PB1 (%):</label>
                   <input
@@ -1532,7 +1725,7 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-4 flex justify-end gap-2 border-t border-slate-100">
+              <div className="pt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowBranchModal(false)}
@@ -1544,7 +1737,7 @@ export const SettingsView: React.FC = () => {
                   type="submit"
                   className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer"
                 >
-                  Simpan & Buat
+                  Simpan &amp; Buat
                 </button>
               </div>
             </form>
@@ -1567,7 +1760,7 @@ export const SettingsView: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-6">
               <form onSubmit={handleEditBranch} className="space-y-6 text-xs">
                 {/* Form fields */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-bold text-gray-700 mb-1">Nama Cabang:</label>
                     <input
@@ -1599,7 +1792,7 @@ export const SettingsView: React.FC = () => {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-bold text-gray-700 mb-1">Nomor Telepon:</label>
                     <input
@@ -1621,7 +1814,7 @@ export const SettingsView: React.FC = () => {
                 </div>
 
                 {/* Operating hours split with Time Pickers */}
-                <div className="grid grid-cols-2 gap-4 bg-slate-50 border border-slate-200 p-3.5 rounded-2xl">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 p-3.5 rounded-2xl">
                   <div>
                     <label className="block font-bold text-gray-700 mb-1">Jam Operasional Buka:</label>
                     <input
@@ -1642,7 +1835,7 @@ export const SettingsView: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-bold text-gray-700 mb-1">Pajak Restoran PB1 (%):</label>
                     <input
@@ -1663,10 +1856,10 @@ export const SettingsView: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Assigned employees list (Requirement 5) */}
+                {/* Assigned employees list */}
                 <div className="border-t border-slate-100 pt-4 space-y-2">
                   <span className="block font-black text-slate-800">Daftar Karyawan di Cabang Ini ({assignedEmployees.length})</span>
-                  <div className="bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden">
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl overflow-x-auto">
                     <table className="w-full text-left border-collapse text-[11px]">
                       <thead>
                         <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-500 font-bold">
@@ -1743,18 +1936,18 @@ export const SettingsView: React.FC = () => {
 
       {/* ==================== MODAL: REGISTER EMPLOYEE ==================== */}
       {showUserModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+            <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <h5 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
                 <UserPlus className="w-5 h-5 text-blue-600" />
                 <span>Daftarkan Karyawan Baru</span>
               </h5>
-              <button onClick={() => setShowUserModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
+              <button onClick={() => setShowUserModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer p-1">✕</button>
             </div>
             
-            <form onSubmit={handleAddEmployee} className="p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleAddEmployee} className="p-5 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Nama Lengkap Karyawan:</label>
                   <input
@@ -1779,7 +1972,7 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Email:</label>
                   <input
@@ -1802,7 +1995,7 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Peran (Role):</label>
                   <select
@@ -1837,7 +2030,7 @@ export const SettingsView: React.FC = () => {
               {/* Branch Assignment Checkboxes */}
               <div>
                 <label className="block font-bold text-gray-700 mb-1.5">Cabang Penugasan (Bisa Pilih Lebih Dari Satu):</label>
-                <div className="grid grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 max-h-36 overflow-y-auto">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 max-h-36 overflow-y-auto">
                   {branches.map((b) => (
                     <label key={b.id} className="flex items-center space-x-2.5 cursor-pointer hover:bg-slate-100 p-1.5 rounded-lg transition-colors font-semibold text-slate-700">
                       <input
@@ -1852,7 +2045,7 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-4 flex justify-end gap-2 border-t border-slate-100">
+              <div className="pt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowUserModal(false)}
@@ -1864,7 +2057,7 @@ export const SettingsView: React.FC = () => {
                   type="submit"
                   className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer"
                 >
-                  Simpan & Daftarkan
+                  Simpan &amp; Daftarkan
                 </button>
               </div>
             </form>
@@ -1874,18 +2067,18 @@ export const SettingsView: React.FC = () => {
 
       {/* ==================== MODAL: EDIT EMPLOYEE ==================== */}
       {showEditUserModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+            <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <h5 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
                 <UserPlus className="w-5 h-5 text-blue-600" />
-                <span>Edit & Reset Sandi Karyawan</span>
+                <span>Edit &amp; Reset Sandi Karyawan</span>
               </h5>
-              <button onClick={() => setShowEditUserModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
+              <button onClick={() => setShowEditUserModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer p-1">✕</button>
             </div>
             
-            <form onSubmit={handleEditEmployee} className="p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleEditEmployee} className="p-5 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Nama Lengkap Karyawan:</label>
                   <input
@@ -1910,7 +2103,7 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Email:</label>
                   <input
@@ -1933,7 +2126,7 @@ export const SettingsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Peran (Role):</label>
                   <select
@@ -1967,7 +2160,7 @@ export const SettingsView: React.FC = () => {
               {/* Branch Assignment Checkboxes */}
               <div>
                 <label className="block font-bold text-gray-700 mb-1.5">Cabang Penugasan:</label>
-                <div className="grid grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 max-h-36 overflow-y-auto">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 max-h-36 overflow-y-auto">
                   {branches.map((b) => (
                     <label key={b.id} className="flex items-center space-x-2.5 cursor-pointer hover:bg-slate-100 p-1.5 rounded-lg transition-colors font-semibold text-slate-700">
                       <input
@@ -1996,7 +2189,7 @@ export const SettingsView: React.FC = () => {
                 </label>
               </div>
 
-              <div className="pt-4 flex justify-end gap-2 border-t border-slate-100">
+              <div className="pt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowEditUserModal(false)}
@@ -2009,6 +2202,143 @@ export const SettingsView: React.FC = () => {
                   className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer"
                 >
                   Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: PRODUCTION READY RESET ==================== */}
+      {showProductionResetModal && isOwner && (
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh] border border-red-200">
+            <div className="px-5 sm:px-6 py-4 border-b border-red-100 bg-red-50 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-red-600" />
+                <h5 className="font-black text-red-950 text-sm">Konfirmasi Reset Mode Produksi</h5>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowProductionResetModal(false)}
+                className="text-red-400 hover:text-red-800 font-bold text-sm cursor-pointer p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleProductionReset} className="p-5 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-amber-950 leading-relaxed">
+                <strong>Perhatian:</strong> Tindakan ini akan menghapus seluruh data demo, transaksi, menu, stok, meja, member, cabang tambahan, dan akun staf. Sistem akan menyisakan <strong>1 cabang utama</strong> dan <strong>1 akun Owner</strong>.
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Nama Outlet / Bisnis Utama:</label>
+                <input
+                  type="text"
+                  required
+                  value={resetStoreName}
+                  onChange={(e) => setResetStoreName(e.target.value)}
+                  placeholder="Contoh: Kopi Kita Utama"
+                  className="w-full p-2.5 bg-gray-50 border border-gray-200 focus:border-blue-500 focus:bg-white rounded-xl font-bold text-gray-900 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Nama Lengkap Owner:</label>
+                  <input
+                    type="text"
+                    required
+                    value={resetOwnerFullName}
+                    onChange={(e) => setResetOwnerFullName(e.target.value)}
+                    className="w-full p-2.5 bg-gray-50 border border-gray-200 focus:border-blue-500 focus:bg-white rounded-xl font-bold text-gray-900 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Username Owner:</label>
+                  <input
+                    type="text"
+                    required
+                    value={resetOwnerUsername}
+                    onChange={(e) => setResetOwnerUsername(e.target.value)}
+                    className="w-full p-2.5 bg-gray-50 border border-gray-200 focus:border-blue-500 focus:bg-white rounded-xl font-bold text-gray-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Email Owner (Opsional):</label>
+                  <input
+                    type="email"
+                    value={resetOwnerEmail}
+                    onChange={(e) => setResetOwnerEmail(e.target.value)}
+                    placeholder="owner@bisnis.id"
+                    className="w-full p-2.5 bg-gray-50 border border-gray-200 focus:border-blue-500 focus:bg-white rounded-xl font-medium text-gray-900 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Kata Sandi Baru (Opsional):</label>
+                  <input
+                    type="password"
+                    value={resetOwnerNewPassword}
+                    onChange={(e) => setResetOwnerNewPassword(e.target.value)}
+                    placeholder="Min. 6 karakter"
+                    className="w-full p-2.5 bg-gray-50 border border-gray-200 focus:border-blue-500 focus:bg-white rounded-xl font-bold text-gray-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-red-700 mb-1">Verifikasi Kata Sandi Owner Saat Ini (Wajib):</label>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 absolute left-3 top-3.5 text-slate-400" />
+                  <input
+                    type="password"
+                    required
+                    value={resetCurrentPassword}
+                    onChange={(e) => setResetCurrentPassword(e.target.value)}
+                    placeholder="Masukkan kata sandi saat ini"
+                    className="w-full p-2.5 pl-9 bg-red-50/40 border border-red-200 focus:border-red-500 focus:bg-white rounded-xl font-bold text-gray-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-2xl cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={resetConfirmed}
+                  onChange={(e) => setResetConfirmed(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 text-red-600 rounded cursor-pointer shrink-0"
+                />
+                <span className="font-semibold text-slate-700 leading-snug">
+                  Saya mengerti seluruh data transaksi, menu, stok, meja, dan akun non-owner akan dihapus permanen.
+                </span>
+              </label>
+
+              <div className="pt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowProductionResetModal(false)}
+                  disabled={isResettingProduction}
+                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isResettingProduction || !resetConfirmed || !resetCurrentPassword}
+                  className="px-5 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white font-bold rounded-xl cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  {isResettingProduction ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reset Sekarang (Mode Produksi)</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>

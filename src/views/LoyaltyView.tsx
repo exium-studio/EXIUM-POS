@@ -558,8 +558,8 @@ export const LoyaltyView: React.FC = () => {
       {/* ==================== MODAL: TERBITKAN PROMO/VOUCHER ==================== */}
       {showPromoModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-amber-50/50">
+          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-amber-50/50 shrink-0">
               <h5 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
                 <Tag className="w-5 h-5 text-amber-600" />
                 <span>Terbitkan Voucher Promo Baru</span>
@@ -567,8 +567,8 @@ export const LoyaltyView: React.FC = () => {
               <button onClick={() => setShowPromoModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
             </div>
             
-            <form onSubmit={handleAddPromo} className="p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleAddPromo} className="p-4 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Kode Voucher (Wajib):</label>
                   <input
@@ -594,7 +594,7 @@ export const LoyaltyView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Tipe Diskon:</label>
                   <select
@@ -665,7 +665,7 @@ export const LoyaltyView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 bg-slate-50 border border-slate-200 p-3 rounded-2xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 p-3 rounded-2xl">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Mulai Jam (Opsional):</label>
                   <input
@@ -710,8 +710,8 @@ export const LoyaltyView: React.FC = () => {
       {/* ==================== MODAL: EDIT PROMO/VOUCHER ==================== */}
       {showEditPromoModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/50">
+          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/50 shrink-0">
               <h5 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
                 <Edit2 className="w-5 h-5 text-blue-600" />
                 <span>Edit Informasi Voucher Promo</span>
@@ -719,8 +719,8 @@ export const LoyaltyView: React.FC = () => {
               <button onClick={() => setShowEditPromoModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
             </div>
             
-            <form onSubmit={handleEditPromo} className="p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleEditPromo} className="p-4 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Kode Voucher (Wajib):</label>
                   <input
@@ -746,7 +746,7 @@ export const LoyaltyView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Tipe Diskon:</label>
                   <select
@@ -815,7 +815,7 @@ export const LoyaltyView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 bg-slate-50 border border-slate-200 p-3 rounded-2xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 p-3 rounded-2xl">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Mulai Jam (Opsional):</label>
                   <input

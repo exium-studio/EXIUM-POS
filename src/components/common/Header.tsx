@@ -100,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onToggleMobile
     try {
       const lines = [];
       lines.push('================================');
-      lines.push('       Nusantara POS System     ');
+      lines.push('       WarkoPedia POS System    ');
       lines.push('       UJI COBA CETAK STRUK     ');
       lines.push('================================');
       lines.push(`Tanggal : ${new Date().toLocaleDateString('id-ID')}`);
@@ -122,32 +122,32 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onToggleMobile
 
   return (
     <>
-      <header className="h-16 bg-white border-b border-gray-200 px-3 sm:px-4 md:px-6 flex items-center justify-between z-30 sticky top-0 shrink-0">
+      <header className="h-16 bg-white border-b border-gray-200 px-2.5 sm:px-4 md:px-6 flex items-center justify-between gap-2 z-30 sticky top-0 shrink-0">
         {/* Brand, Mobile Menu Button & Branch Selector */}
-        <div className="flex items-center space-x-2 sm:space-x-4">
+        <div className="flex items-center space-x-1.5 sm:space-x-4 min-w-0">
           <button
             onClick={onToggleMobileMenu}
-            className="lg:hidden p-2 rounded-xl text-gray-700 hover:bg-gray-100 active:scale-95 transition-all border border-gray-200 shadow-2xs"
+            className="lg:hidden p-2 rounded-xl text-gray-700 hover:bg-gray-100 active:scale-95 transition-all border border-gray-200 shadow-2xs shrink-0"
             aria-label="Buka Menu"
           >
             <Menu className="w-5 h-5" />
           </button>
 
-          <div className="flex items-center">
-            <h1 className="text-xl sm:text-2xl font-black text-[#1E293B] tracking-tight leading-none px-1">
-              POS
+          <div className="flex items-center shrink-0">
+            <h1 className="text-sm sm:text-xl font-black text-[#1E293B] tracking-tight leading-none px-0.5 sm:px-1 whitespace-nowrap">
+              WarkoPedia POS
             </h1>
           </div>
 
-          <div className="h-7 w-px bg-gray-200 hidden sm:block" />
+          <div className="h-7 w-px bg-gray-200 hidden sm:block shrink-0" />
 
           {/* Branch Selector */}
-          <div className="flex items-center bg-gray-50 border border-gray-200 rounded-xl px-2 sm:px-2.5 py-1 sm:py-1.5 space-x-1.5 max-w-[140px] sm:max-w-[220px]">
+          <div className="flex items-center bg-gray-50 border border-gray-200 rounded-xl px-1.5 sm:px-2.5 py-1 sm:py-1.5 space-x-1 min-w-0 max-w-[96px] sm:max-w-[200px]">
             <Building2 className="w-3.5 h-3.5 text-gray-500 shrink-0" />
             <select
               value={activeBranchId}
               onChange={(e) => setActiveBranchId(e.target.value)}
-              className="bg-transparent text-xs sm:text-sm font-bold text-[#1E293B] focus:outline-none cursor-pointer truncate w-full"
+              className="bg-transparent text-xs sm:text-sm font-bold text-[#1E293B] focus:outline-none cursor-pointer truncate w-full min-w-0"
             >
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -159,7 +159,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onToggleMobile
         </div>
 
         {/* Right Controls: Cloud Sync, Shift, Bluetooth, PWA, Role Switcher */}
-        <div className="flex items-center space-x-1.5 sm:space-x-3 md:space-x-4">
+        <div className="flex items-center space-x-1 sm:space-x-2.5 md:space-x-4 shrink-0">
           {/* Bluetooth Connection Quick Status Badge & Popup trigger */}
           {isBtSupported && (
             <button

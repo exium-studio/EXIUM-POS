@@ -5,7 +5,7 @@ import cors from 'cors';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
 
-import { authRouter } from './server/routes/auth';
+import { authRouter, getAuthUser } from './server/routes/auth';
 import { branchesRouter } from './server/routes/branches';
 import { productsRouter } from './server/routes/products';
 import { stockRouter } from './server/routes/stock';
@@ -33,7 +33,7 @@ async function startServer() {
   const wss = new WebSocketServer({ server, path: '/ws' });
 
   wss.on('connection', (ws) => {
-    ws.send(JSON.stringify({ type: 'CONNECTED', message: 'Nusantara POS Realtime Engine Connected' }));
+    ws.send(JSON.stringify({ type: 'CONNECTED', message: 'WarkoPedia POS Realtime Engine Connected' }));
 
     ws.on('message', (message) => {
       try {
@@ -54,8 +54,8 @@ async function startServer() {
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-  // Seed sample initial transactions if empty to populate KDS & Accounting
-  if (db.get('orders').length === 0) {
+  // Seed sample initial transactions only in demo mode (not after production reset)
+  if (!db.getRawDB().is_production_mode && db.get('orders').length === 0) {
     // 1. Completed order (Es Kopi Susu + Nasi Goreng)
     const seedOrder1: any = {
       id: 'ord-seed-01',
@@ -199,15 +199,83 @@ async function startServer() {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
-      service: 'Nusantara POS Enterprise Server',
+      service: 'WarkoPedia POS Server',
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Reset database endpoint
+  // System mode status (used by LoginView to hide demo account hints in production)
+  app.get('/api/system/status', (req, res) => {
+    res.json({
+      is_production_mode: Boolean(db.getRawDB().is_production_mode),
+    });
+  });
+
+  // Reset database to demo seed endpoint (Owner only)
   app.post('/api/system/reset', (req, res) => {
+    const user = getAuthUser(req);
+    if (!user || user.role_id !== 'owner') {
+      return res.status(403).json({ error: 'Hanya Owner yang dapat mereset sistem' });
+    }
     db.resetToSeed();
     res.json({ success: true, message: 'Database reset to seed data' });
+  });
+
+  // Production-ready full reset: wipes all demo/transactional data and keeps only 1 Owner account
+  app.post('/api/system/production-reset', async (req, res) => {
+    const user = getAuthUser(req);
+    if (!user || user.role_id !== 'owner') {
+      return res.status(403).json({ error: 'Hanya akun Owner yang dapat melakukan Reset Produksi' });
+    }
+
+    const { current_password, store_name, owner_full_name, owner_username, new_password, owner_email } = req.body || {};
+
+    if (!current_password || current_password !== user.password_hash) {
+      return res.status(401).json({ error: 'Kata sandi Owner saat ini tidak sesuai' });
+    }
+
+    if (new_password && String(new_password).trim().length < 6) {
+      return res.status(400).json({ error: 'Kata sandi baru minimal 6 karakter' });
+    }
+
+    if (owner_username !== undefined && !String(owner_username).trim()) {
+      return res.status(400).json({ error: 'Username Owner tidak boleh kosong' });
+    }
+
+    try {
+      const { owner, branch } = await db.resetForProduction({
+        ownerUserId: user.id,
+        storeName: store_name,
+        ownerFullName: owner_full_name,
+        ownerUsername: owner_username,
+        ownerPassword: new_password,
+        ownerEmail: owner_email,
+      });
+
+      const role = db.get('roles').find((r: any) => r.id === owner.role_id);
+      const rolePermissions = db.get('role_permissions')
+        .filter((rp: any) => rp.role_id === owner.role_id)
+        .map((rp: any) => rp.permission_id);
+
+      const token = `token-${owner.id}-${Date.now()}`;
+      const { password_hash, ...safeOwner } = owner;
+
+      res.json({
+        success: true,
+        message: 'Sistem berhasil direset ke mode produksi. Tersisa 1 akun Owner.',
+        token,
+        user: {
+          ...safeOwner,
+          role_name: role ? role.name : owner.role_id,
+          active_branch_id: branch.id,
+          permissions: rolePermissions,
+        },
+        branches: [branch],
+      });
+    } catch (err: any) {
+      console.error('Production reset error:', err?.message || err);
+      res.status(500).json({ error: 'Gagal mereset sistem ke mode produksi' });
+    }
   });
 
   // Vite Middleware for development

@@ -49,6 +49,7 @@ export interface InMemoryDB {
   journal_entries: any[];
   audit_logs: any[];
   loyalty_config?: any;
+  is_production_mode?: boolean;
 }
 
 const initialSeedData: InMemoryDB = {
@@ -609,120 +610,153 @@ const initialSeedData: InMemoryDB = {
 
 class DBStore {
   private data: InMemoryDB = JSON.parse(JSON.stringify(initialSeedData));
-  private pool!: Pool;
+  private pool: Pool | null = null;
   private needsSave = false;
   private isSaving = false;
   private saveTimeout: NodeJS.Timeout | null = null;
   private isLocalFallback = false;
 
   constructor() {
-    const dbUrl = process.env.DATABASE_URL || 'postgresql://pos_user:pos_password@localhost:5432/pos_db';
+    const dbUrl = process.env.DATABASE_URL?.trim();
+    if (!dbUrl) {
+      this.isLocalFallback = true;
+      return;
+    }
+
     const useSsl = dbUrl.includes('sslmode=require') || dbUrl.includes('ssl=true') || process.env.PGSSL === 'true';
     this.pool = new Pool({
       connectionString: dbUrl,
       ssl: useSsl ? { rejectUnauthorized: false } : false
     });
+    this.pool.on('error', (err) => {
+      console.error('Unexpected PostgreSQL pool error:', err?.message || 'Unknown error');
+    });
+  }
+
+  private writeLocalFile(dataToSave: InMemoryDB) {
+    try {
+      const tempFile = `${DB_FILE}.tmp`;
+      fs.writeFileSync(tempFile, JSON.stringify(dataToSave, null, 2), 'utf-8');
+      fs.renameSync(tempFile, DB_FILE);
+    } catch (err: any) {
+      console.error('Failed to save to local pos_db.json file:', err?.message || err);
+    }
+  }
+
+  private loadOrSeedLocalFile() {
+    if (fs.existsSync(DB_FILE)) {
+      try {
+        const raw = fs.readFileSync(DB_FILE, 'utf-8');
+        this.data = JSON.parse(raw);
+        console.log('Loaded database state from local pos_db.json file.');
+      } catch (err: any) {
+        console.error('Error loading local pos_db.json, seeding initial data:', err?.message || err);
+        this.data = JSON.parse(JSON.stringify(initialSeedData));
+        this.writeLocalFile(this.data);
+      }
+    } else {
+      console.log('No existing local database found. Seeding initial data to pos_db.json...');
+      this.data = JSON.parse(JSON.stringify(initialSeedData));
+      this.writeLocalFile(this.data);
+    }
   }
 
   public async initialize() {
-    console.log('Initializing PostgreSQL database...');
-    
-    try {
-      // Create schema if not exists
-      await this.pool.query(`
-        CREATE TABLE IF NOT EXISTS pos_store (
-          id INT PRIMARY KEY,
-          data JSONB,
-          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-      `);
+    if (!this.pool) {
+      this.isLocalFallback = true;
+      console.log('DATABASE_URL is not configured. Using local file storage (pos_db.json)...');
+      this.loadOrSeedLocalFile();
+    } else {
+      console.log('Initializing PostgreSQL database...');
 
-      // Check if we already have data in PostgreSQL
-      const res = await this.pool.query('SELECT data FROM pos_store WHERE id = 1');
-      
-      if (res.rows.length > 0) {
-        console.log('Loading database state from PostgreSQL JSONB...');
-        this.data = res.rows[0].data;
-      } else {
-        // Check if we can migrate from existing pos_db.json
-        if (fs.existsSync(DB_FILE)) {
-          try {
-            console.log('Migrating existing pos_db.json file to PostgreSQL...');
-            const raw = fs.readFileSync(DB_FILE, 'utf-8');
-            const localData = JSON.parse(raw);
-            
-            await this.pool.query(
-              'INSERT INTO pos_store (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = $1',
-              [JSON.stringify(localData)]
-            );
-            this.data = localData;
-            console.log('Migration successful!');
-            
-            // Rename the backup file so we don't migrate it again
-            fs.renameSync(DB_FILE, `${DB_FILE}.bak`);
-          } catch (err) {
-            console.error('Error during migration of pos_db.json to PostgreSQL, falling back to seed data:', err);
+      try {
+        // Create schema if not exists
+        await this.pool.query(`
+          CREATE TABLE IF NOT EXISTS pos_store (
+            id INT PRIMARY KEY,
+            data JSONB,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          )
+        `);
+
+        // Check if we already have data in PostgreSQL
+        const res = await this.pool.query('SELECT data FROM pos_store WHERE id = 1');
+
+        if (res.rows.length > 0) {
+          console.log('Loading database state from PostgreSQL JSONB...');
+          this.data = res.rows[0].data;
+        } else {
+          // Check if we can migrate from existing pos_db.json
+          if (fs.existsSync(DB_FILE)) {
+            try {
+              console.log('Migrating existing pos_db.json file to PostgreSQL...');
+              const raw = fs.readFileSync(DB_FILE, 'utf-8');
+              const localData = JSON.parse(raw);
+
+              await this.pool.query(
+                'INSERT INTO pos_store (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = $1',
+                [JSON.stringify(localData)]
+              );
+              this.data = localData;
+              console.log('Migration successful!');
+
+              // Rename the backup file so we don't migrate it again
+              fs.renameSync(DB_FILE, `${DB_FILE}.bak`);
+            } catch (err: any) {
+              console.error('Error during migration of pos_db.json to PostgreSQL, falling back to seed data:', err?.message || err);
+              await this.saveDataToPostgres(initialSeedData);
+            }
+          } else {
+            console.log('No existing database found. Seeding initial data to PostgreSQL...');
             await this.saveDataToPostgres(initialSeedData);
           }
-        } else {
-          console.log('No existing database found. Seeding initial data to PostgreSQL...');
-          await this.saveDataToPostgres(initialSeedData);
         }
-      }
-    } catch (pgError: any) {
-      console.warn('Could not connect to PostgreSQL. Falling back to local file storage (pos_db.json)... Error:', pgError.message);
-      this.isLocalFallback = true;
-      if (fs.existsSync(DB_FILE)) {
-        try {
-          const raw = fs.readFileSync(DB_FILE, 'utf-8');
-          this.data = JSON.parse(raw);
-          console.log('Loaded database state from local pos_db.json file.');
-        } catch (err) {
-          console.error('Error loading local pos_db.json, seeding initial data:', err);
-          this.data = JSON.parse(JSON.stringify(initialSeedData));
-          fs.writeFileSync(DB_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
-        }
-      } else {
-        console.log('No existing local database found. Seeding initial data to pos_db.json...');
-        this.data = JSON.parse(JSON.stringify(initialSeedData));
-        fs.writeFileSync(DB_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
+      } catch (pgError: any) {
+        console.warn('Could not connect to PostgreSQL. Falling back to local file storage (pos_db.json)... Error:', pgError?.message || 'Connection failed');
+        this.isLocalFallback = true;
+        await this.pool.end().catch(() => {});
+        this.pool = null;
+        this.loadOrSeedLocalFile();
       }
     }
 
-    // Ensure superadmin role and user exist, and reset owner password if requested
+    // Ensure superadmin role/user and demo password reset only apply in demo mode
     let databaseModified = false;
 
     if (!this.data.roles) this.data.roles = [];
-    if (!this.data.roles.find((r: any) => r.id === 'superadmin')) {
-      this.data.roles.push({
-        id: 'superadmin',
-        name: 'Super Admin / Pengelola',
-        description: 'Pengelola aplikasi luar resto, reset password dan kelola akun saja'
-      });
-      databaseModified = true;
-    }
-
     if (!this.data.users) this.data.users = [];
-    if (!this.data.users.find((u: any) => u.username === 'superadmin')) {
-      this.data.users.push({
-        id: 'user-superadmin',
-        username: 'superadmin',
-        password_hash: '123456',
-        full_name: 'System Super Admin',
-        email: 'admin@kopinusantara.id',
-        phone: '081111111111',
-        role_id: 'superadmin',
-        is_active: true,
-        branch_ids: ['branch-1', 'branch-2', 'branch-3']
-      });
-      databaseModified = true;
-    }
 
-    const ownerUser = this.data.users.find((u: any) => u.username === 'owner');
-    if (ownerUser && ownerUser.password_hash !== '123456') {
-      ownerUser.password_hash = '123456';
-      databaseModified = true;
-      console.log('Owner password successfully reset to 123456');
+    if (!this.data.is_production_mode) {
+      if (!this.data.roles.find((r: any) => r.id === 'superadmin')) {
+        this.data.roles.push({
+          id: 'superadmin',
+          name: 'Super Admin / Pengelola',
+          description: 'Pengelola aplikasi luar resto, reset password dan kelola akun saja'
+        });
+        databaseModified = true;
+      }
+
+      if (!this.data.users.find((u: any) => u.username === 'superadmin')) {
+        this.data.users.push({
+          id: 'user-superadmin',
+          username: 'superadmin',
+          password_hash: '123456',
+          full_name: 'System Super Admin',
+          email: 'admin@kopinusantara.id',
+          phone: '081111111111',
+          role_id: 'superadmin',
+          is_active: true,
+          branch_ids: ['branch-1', 'branch-2', 'branch-3']
+        });
+        databaseModified = true;
+      }
+
+      const ownerUser = this.data.users.find((u: any) => u.username === 'owner');
+      if (ownerUser && ownerUser.password_hash !== '123456') {
+        ownerUser.password_hash = '123456';
+        databaseModified = true;
+        console.log('Owner password successfully reset to 123456');
+      }
     }
 
     if (!this.data.loyalty_config) {
@@ -741,12 +775,8 @@ class DBStore {
   }
 
   private async saveDataToPostgres(dataToSave: InMemoryDB) {
-    if (this.isLocalFallback) {
-      try {
-        fs.writeFileSync(DB_FILE, JSON.stringify(dataToSave, null, 2), 'utf-8');
-      } catch (err) {
-        console.error('Failed to save to local pos_db.json file:', err);
-      }
+    if (this.isLocalFallback || !this.pool) {
+      this.writeLocalFile(dataToSave);
       return;
     }
     try {
@@ -754,8 +784,8 @@ class DBStore {
         'INSERT INTO pos_store (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = $1, updated_at = CURRENT_TIMESTAMP',
         [JSON.stringify(dataToSave)]
       );
-    } catch (err) {
-      console.error('Failed to save to PostgreSQL database:', err);
+    } catch (err: any) {
+      console.error('Failed to save to PostgreSQL database:', err?.message || 'Unknown error');
     }
   }
 
@@ -825,8 +855,115 @@ class DBStore {
   }
 
   public resetToSeed() {
-    this.data = JSON.parse(JSON.stringify(initialSeedData));
+    this.data = {
+      ...JSON.parse(JSON.stringify(initialSeedData)),
+      is_production_mode: false,
+    };
     this.queueSave();
+  }
+
+  public async resetForProduction(options?: {
+    ownerUserId?: string;
+    storeName?: string;
+    ownerFullName?: string;
+    ownerUsername?: string;
+    ownerPassword?: string;
+    ownerEmail?: string;
+  }) {
+    const existingOwner =
+      (options?.ownerUserId
+        ? this.data.users.find((u: any) => u.id === options.ownerUserId && u.role_id === 'owner')
+        : null) ||
+      this.data.users.find((u: any) => u.role_id === 'owner');
+
+    const existingPrimaryBranch = this.data.branches?.[0];
+    const primaryBranchId = 'branch-1';
+
+    const primaryBranch = {
+      id: primaryBranchId,
+      code: 'HQ-01',
+      name: options?.storeName?.trim() || existingPrimaryBranch?.name || 'Outlet Utama',
+      address: '',
+      phone: '',
+      email: options?.ownerEmail?.trim() || existingOwner?.email || '',
+      operating_hours: '08:00 - 22:00',
+      tax_percentage: 11.0,
+      service_charge_percentage: 0.0,
+      is_tax_inclusive: false,
+      auto_print_kitchen: true,
+      is_active: true,
+      created_at: new Date().toISOString(),
+    };
+
+    const singleOwner = {
+      id: existingOwner?.id || 'user-owner',
+      username: options?.ownerUsername?.trim() || existingOwner?.username || 'owner',
+      password_hash: options?.ownerPassword?.trim() || existingOwner?.password_hash || '123456',
+      full_name: options?.ownerFullName?.trim() || existingOwner?.full_name || 'Owner',
+      email: options?.ownerEmail?.trim() ?? existingOwner?.email ?? '',
+      phone: existingOwner?.phone || '',
+      role_id: 'owner',
+      is_active: true,
+      branch_ids: [primaryBranchId],
+      created_at: existingOwner?.created_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.saveTimeout) {
+      clearTimeout(this.saveTimeout);
+      this.saveTimeout = null;
+    }
+    this.needsSave = false;
+
+    this.data = {
+      branches: [primaryBranch],
+      roles: JSON.parse(JSON.stringify(initialSeedData.roles)),
+      permissions: JSON.parse(JSON.stringify(initialSeedData.permissions)),
+      role_permissions: JSON.parse(JSON.stringify(initialSeedData.role_permissions)),
+      users: [singleOwner],
+      user_branches: [{ user_id: singleOwner.id, branch_id: primaryBranchId }],
+      ingredients: [],
+      unit_conversions: JSON.parse(JSON.stringify(initialSeedData.unit_conversions)),
+      product_categories: JSON.parse(JSON.stringify(initialSeedData.product_categories)),
+      products: [],
+      product_variants: [],
+      product_modifiers: [],
+      product_recipes: [],
+      branch_product_prices: [],
+      stock_branch: [],
+      stock_movements: [],
+      stock_opnames: [],
+      stock_transfers: [],
+      suppliers: [],
+      purchase_orders: [],
+      goods_receipts: [],
+      dining_tables: [],
+      shifts: [],
+      shift_cash_records: [],
+      attendances: [],
+      members: [],
+      member_point_logs: [],
+      promotions: [],
+      orders: [],
+      transactions: [],
+      chart_of_accounts: JSON.parse(JSON.stringify(initialSeedData.chart_of_accounts)),
+      journal_entries: [],
+      audit_logs: [],
+      loyalty_config: {
+        points_multiplier_idr: 10000,
+        tier_silver_min: 1000000,
+        tier_gold_min: 5000000,
+        tier_platinum_min: 10000000,
+      },
+      is_production_mode: true,
+    };
+
+    await this.saveDataToPostgres(this.data);
+
+    return {
+      owner: singleOwner,
+      branch: primaryBranch,
+    };
   }
 }
 

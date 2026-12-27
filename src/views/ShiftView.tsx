@@ -95,10 +95,10 @@ export const ShiftView: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] overflow-y-auto p-6 space-y-6">
+    <div className="flex-1 bg-[#F8FAFC] overflow-y-auto p-4 sm:p-6 space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-xl font-black text-gray-900 tracking-tight">Manajemen Shift & Laci Kasir (Cash Drawer)</h2>
+        <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">Manajemen Shift & Laci Kasir (Cash Drawer)</h2>
         <p className="text-xs text-gray-500 font-medium mt-0.5">
           Kontrol modal awal kasir, pencatatan petty cash kas masuk/keluar, dan rekonsiliasi kas saat pergantian shift
         </p>
@@ -106,7 +106,7 @@ export const ShiftView: React.FC = () => {
 
       {/* Active Shift Status Card */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-5">
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-xs p-4 sm:p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-gray-100 pb-4">
             <div className="flex items-center space-x-3">
               <div
@@ -214,7 +214,7 @@ export const ShiftView: React.FC = () => {
         </div>
 
         {/* Cash In / Out Petty Cash Form */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-4">
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-4 sm:p-6 space-y-4">
           <div className="flex items-center space-x-2 border-b border-gray-100 pb-3">
             <DollarSign className="w-4 h-4 text-blue-600" />
             <h4 className="font-bold text-gray-900 text-sm">Petty Cash Laci (Kas Masuk/Keluar)</h4>
@@ -287,38 +287,46 @@ export const ShiftView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 font-medium text-gray-700">
-              {shiftsHistory.map((s) => (
-                <tr key={s.id} className="hover:bg-gray-50/70 transition-colors">
-                  <td className="py-3 px-4 font-bold text-gray-900">{s.user_name}</td>
-                  <td className="py-3 px-4 text-gray-500">{new Date(s.start_time).toLocaleString('id-ID')}</td>
-                  <td className="py-3 px-4 text-gray-500">
-                    {s.end_time ? new Date(s.end_time).toLocaleString('id-ID') : '-'}
-                  </td>
-                  <td className="py-3 px-4">Rp {s.opening_cash.toLocaleString('id-ID')}</td>
-                  <td className="py-3 px-4 font-bold text-gray-900">Rp {s.expected_cash.toLocaleString('id-ID')}</td>
-                  <td className="py-3 px-4 font-bold text-gray-900">
-                    {s.closing_cash_actual ? `Rp ${s.closing_cash_actual.toLocaleString('id-ID')}` : '-'}
-                  </td>
-                  <td className="py-3 px-4">
-                    {s.difference === 0 ? (
-                      <span className="text-green-600 font-bold">Pas (Rp 0)</span>
-                    ) : s.difference < 0 ? (
-                      <span className="text-red-600 font-bold">Kurang Rp {Math.abs(s.difference).toLocaleString('id-ID')}</span>
-                    ) : (
-                      <span className="text-blue-600 font-bold">+Rp {s.difference.toLocaleString('id-ID')}</span>
-                    )}
-                  </td>
-                  <td className="py-3 px-4">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        s.status === 'open' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'
-                      }`}
-                    >
-                      {s.status.toUpperCase()}
-                    </span>
+              {shiftsHistory.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-10 px-4 text-center text-gray-400 text-xs">
+                    Belum ada riwayat shift tercatat. Buka shift untuk mulai mencatat transaksi kasir.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                shiftsHistory.map((s) => (
+                  <tr key={s.id} className="hover:bg-gray-50/70 transition-colors">
+                    <td className="py-3 px-4 font-bold text-gray-900">{s.user_name}</td>
+                    <td className="py-3 px-4 text-gray-500 whitespace-nowrap">{new Date(s.start_time).toLocaleString('id-ID')}</td>
+                    <td className="py-3 px-4 text-gray-500 whitespace-nowrap">
+                      {s.end_time ? new Date(s.end_time).toLocaleString('id-ID') : '-'}
+                    </td>
+                    <td className="py-3 px-4 tabular-nums whitespace-nowrap">Rp {s.opening_cash.toLocaleString('id-ID')}</td>
+                    <td className="py-3 px-4 font-bold text-gray-900 tabular-nums whitespace-nowrap">Rp {s.expected_cash.toLocaleString('id-ID')}</td>
+                    <td className="py-3 px-4 font-bold text-gray-900 tabular-nums whitespace-nowrap">
+                      {s.closing_cash_actual ? `Rp ${s.closing_cash_actual.toLocaleString('id-ID')}` : '-'}
+                    </td>
+                    <td className="py-3 px-4 tabular-nums whitespace-nowrap">
+                      {s.difference === 0 ? (
+                        <span className="text-green-600 font-bold">Pas (Rp 0)</span>
+                      ) : s.difference < 0 ? (
+                        <span className="text-red-600 font-bold">Kurang Rp {Math.abs(s.difference).toLocaleString('id-ID')}</span>
+                      ) : (
+                        <span className="text-blue-600 font-bold">+Rp {s.difference.toLocaleString('id-ID')}</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          s.status === 'open' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'
+                        }`}
+                      >
+                        {s.status.toUpperCase()}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

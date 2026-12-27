@@ -186,7 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="relative w-72 max-w-[85vw] bg-[#1E293B] text-slate-300 h-full flex flex-col z-10 shadow-2xl border-r border-slate-800 animate-in slide-in-from-left duration-200">
             <div className="p-4 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <h3 className="font-black text-lg text-white tracking-tight leading-none px-1">POS</h3>
+                <h3 className="font-black text-base text-white tracking-tight leading-none px-1">WarkoPedia POS</h3>
               </div>
               <button
                 onClick={onCloseMobile}

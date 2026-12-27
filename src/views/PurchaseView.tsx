@@ -707,8 +707,8 @@ export const PurchaseView: React.FC = () => {
               <button onClick={() => setShowPOModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
             </div>
             
-            <form onSubmit={handleCreatePO} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleCreatePO} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Pilih Supplier (Wajib):</label>
                   <select
@@ -1022,8 +1022,8 @@ export const PurchaseView: React.FC = () => {
       {/* ==================== MODAL: TAMBAH SUPPLIER ==================== */}
       {showSupplierModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-purple-50/50">
+          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-purple-50/50 shrink-0">
               <h5 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
                 <Users className="w-5 h-5 text-purple-600" />
                 <span>Tambah Supplier Baru</span>
@@ -1031,7 +1031,7 @@ export const PurchaseView: React.FC = () => {
               <button onClick={() => setShowSupplierModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
             </div>
             
-            <form onSubmit={handleCreateSupplier} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleCreateSupplier} className="p-4 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
               <div>
                 <label className="block font-bold text-gray-700 mb-1">Nama Perusahaan/Supplier (Wajib):</label>
                 <input
@@ -1044,7 +1044,7 @@ export const PurchaseView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Kontak Person (Wajib):</label>
                   <input
@@ -1069,7 +1069,7 @@ export const PurchaseView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Email (Opsional):</label>
                   <input
@@ -1127,8 +1127,8 @@ export const PurchaseView: React.FC = () => {
       {/* ==================== MODAL: EDIT SUPPLIER ==================== */}
       {showEditSupplierModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/50">
+          <div className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/50 shrink-0">
               <h5 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
                 <Edit2 className="w-5 h-5 text-blue-600" />
                 <span>Edit Informasi Supplier</span>
@@ -1136,7 +1136,7 @@ export const PurchaseView: React.FC = () => {
               <button onClick={() => setShowEditSupplierModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
             </div>
             
-            <form onSubmit={handleEditSupplier} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleEditSupplier} className="p-4 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1">
               <div>
                 <label className="block font-bold text-gray-700 mb-1">Nama Perusahaan/Supplier (Wajib):</label>
                 <input
@@ -1148,7 +1148,7 @@ export const PurchaseView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Kontak Person (Wajib):</label>
                   <input
@@ -1171,7 +1171,7 @@ export const PurchaseView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Email (Opsional):</label>
                   <input
@@ -1337,7 +1337,7 @@ const SuratJalanPrintTemplate: React.FC<PrintProps> = ({
       <div className="flex justify-between items-start border-b-2 border-slate-900 pb-5 mb-5">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase">{title}</h1>
-          <span className="text-slate-500 font-bold block mt-1">Nusantara POS Enterprise System</span>
+          <span className="text-slate-500 font-bold block mt-1">WarkoPedia POS</span>
         </div>
         <div className="text-right">
           <span className="text-sm font-black text-blue-600 block">{po.po_number}</span>

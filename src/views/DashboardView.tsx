@@ -50,11 +50,11 @@ export const DashboardView: React.FC = () => {
   }
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] overflow-y-auto p-6 space-y-6">
+    <div className="flex-1 bg-[#F8FAFC] overflow-y-auto p-4 sm:p-6 space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-gray-900 tracking-tight">Executive Multi-Branch Dashboard</h2>
+          <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">Executive Multi-Branch Dashboard</h2>
           <p className="text-xs text-gray-500 font-medium mt-0.5">
             Konsolidasi performa penjualan, margin laba kotor, dan alert stok multi-outlet
           </p>
@@ -82,14 +82,16 @@ export const DashboardView: React.FC = () => {
         <div className="p-4 bg-white rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Total Omset (Gross)</p>
-            <h3 className="text-xl font-black text-gray-900 mt-1">
+            <h3 className="text-xl font-black text-gray-900 mt-1 tabular-nums">
               Rp {data.total_revenue?.toLocaleString('id-ID')}
             </h3>
-            <span className="text-[10px] font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full inline-block mt-2">
-              +14.8% vs minggu lalu
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block mt-2 ${
+              (data.total_orders || 0) > 0 ? 'text-green-600 bg-green-50' : 'text-gray-500 bg-gray-100'
+            }`}>
+              {(data.total_orders || 0) > 0 ? `${data.total_orders} transaksi tercatat` : 'Belum ada transaksi'}
             </span>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
             <DollarSign className="w-5 h-5" />
           </div>
         </div>
@@ -97,14 +99,14 @@ export const DashboardView: React.FC = () => {
         <div className="p-4 bg-white rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Laba Kotor (Gross Profit)</p>
-            <h3 className="text-xl font-black text-gray-900 mt-1">
+            <h3 className="text-xl font-black text-gray-900 mt-1 tabular-nums">
               Rp {data.gross_profit?.toLocaleString('id-ID')}
             </h3>
-            <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full inline-block mt-2">
+            <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full inline-block mt-2 tabular-nums">
               Margin {data.gross_margin_pct}%
             </span>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center text-green-600">
+          <div className="w-11 h-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center text-green-600 shrink-0">
             <TrendingUp className="w-5 h-5" />
           </div>
         </div>
@@ -112,14 +114,14 @@ export const DashboardView: React.FC = () => {
         <div className="p-4 bg-white rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">HPP / COGS Terhitung</p>
-            <h3 className="text-xl font-black text-gray-900 mt-1">
+            <h3 className="text-xl font-black text-gray-900 mt-1 tabular-nums">
               Rp {data.total_cogs?.toLocaleString('id-ID')}
             </h3>
             <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full inline-block mt-2">
               Berdasarkan Resep/BOM
             </span>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
+          <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shrink-0">
             <Percent className="w-5 h-5" />
           </div>
         </div>
@@ -127,12 +129,12 @@ export const DashboardView: React.FC = () => {
         <div className="p-4 bg-white rounded-2xl border border-gray-200 shadow-xs flex items-center justify-between">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Total Transaksi</p>
-            <h3 className="text-xl font-black text-gray-900 mt-1">{data.total_orders} Tiket</h3>
+            <h3 className="text-xl font-black text-gray-900 mt-1 tabular-nums">{data.total_orders} Tiket</h3>
             <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full inline-block mt-2">
               Omni Kasir & QR
             </span>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600">
+          <div className="w-11 h-11 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 shrink-0">
             <ShoppingBag className="w-5 h-5" />
           </div>
         </div>
@@ -161,25 +163,33 @@ export const DashboardView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 font-medium text-gray-700">
-              {data.branch_performance?.map((b: any) => (
-                <tr key={b.branch_id} className="hover:bg-gray-50/70 transition-colors">
-                  <td className="py-3 px-4 font-bold text-gray-900">
-                    <div className="flex items-center space-x-2">
-                      <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                      <span>{b.branch_name}</span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-4">{b.orders_count} pesanan</td>
-                  <td className="py-3 px-4 font-black text-gray-900">Rp {b.revenue.toLocaleString('id-ID')}</td>
-                  <td className="py-3 px-4 text-gray-500">Rp {b.cogs.toLocaleString('id-ID')}</td>
-                  <td className="py-3 px-4 font-bold text-green-600">Rp {b.gross_profit.toLocaleString('id-ID')}</td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-[11px]">
-                      {b.margin_pct}%
-                    </span>
+              {(!data.branch_performance || data.branch_performance.length === 0) ? (
+                <tr>
+                  <td colSpan={6} className="py-8 px-4 text-center text-gray-400 text-xs">
+                    Belum ada data performa cabang.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                data.branch_performance.map((b: any) => (
+                  <tr key={b.branch_id} className="hover:bg-gray-50/70 transition-colors">
+                    <td className="py-3 px-4 font-bold text-gray-900">
+                      <div className="flex items-center space-x-2">
+                        <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                        <span>{b.branch_name}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 tabular-nums">{b.orders_count} pesanan</td>
+                    <td className="py-3 px-4 font-black text-gray-900 tabular-nums">Rp {b.revenue.toLocaleString('id-ID')}</td>
+                    <td className="py-3 px-4 text-gray-500 tabular-nums">Rp {b.cogs.toLocaleString('id-ID')}</td>
+                    <td className="py-3 px-4 font-bold text-green-600 tabular-nums">Rp {b.gross_profit.toLocaleString('id-ID')}</td>
+                    <td className="py-3 px-4">
+                      <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-[11px] tabular-nums">
+                        {b.margin_pct}%
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -198,20 +208,24 @@ export const DashboardView: React.FC = () => {
           </div>
 
           <div className="space-y-2.5">
-            {data.top_products?.map((p: any, idx: number) => (
-              <div key={idx} className="flex items-center justify-between p-2.5 bg-gray-50/70 rounded-xl border border-gray-100">
-                <div className="flex items-center space-x-3">
-                  <span className="w-6 h-6 rounded-lg bg-blue-600 text-white font-black text-xs flex items-center justify-center">
-                    {idx + 1}
-                  </span>
-                  <span className="font-bold text-xs text-gray-800">{p.name}</span>
+            {(!data.top_products || data.top_products.length === 0) ? (
+              <p className="text-xs text-gray-400 text-center py-8">Belum ada data penjualan produk.</p>
+            ) : (
+              data.top_products.map((p: any, idx: number) => (
+                <div key={idx} className="flex items-center justify-between p-2.5 bg-gray-50/70 rounded-xl border border-gray-100 gap-2">
+                  <div className="flex items-center space-x-3 min-w-0">
+                    <span className="w-6 h-6 rounded-lg bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <span className="font-bold text-xs text-gray-800 truncate">{p.name}</span>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-xs font-black text-gray-900 tabular-nums">{p.qty} porsi</span>
+                    <span className="block text-[10px] text-gray-500 tabular-nums">Rp {p.revenue.toLocaleString('id-ID')}</span>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="text-xs font-black text-gray-900">{p.qty} porsi</span>
-                  <span className="block text-[10px] text-gray-500">Rp {p.revenue.toLocaleString('id-ID')}</span>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 

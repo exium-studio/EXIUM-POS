@@ -62,7 +62,7 @@ const MainLayout: React.FC = () => {
       />
 
       {/* App Body (Sidebar + Active View) */}
-      <div className="flex flex-1 overflow-hidden relative">
+      <div className="flex flex-1 min-h-0 overflow-hidden relative">
         <Sidebar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -70,7 +70,7 @@ const MainLayout: React.FC = () => {
           onCloseMobile={() => setIsMobileMenuOpen(false)}
         />
 
-        <main className="flex-1 flex overflow-hidden">
+        <main className="flex-1 flex min-h-0 overflow-hidden">
           {activeTab === 'dashboard' && <DashboardView />}
           {activeTab === 'pos' && <POSView onOpenShiftModal={() => setActiveTab('shift')} />}
           {activeTab === 'kds' && <KDSView />}

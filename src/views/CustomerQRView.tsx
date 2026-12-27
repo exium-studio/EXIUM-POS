@@ -273,7 +273,7 @@ export const CustomerQRView: React.FC = () => {
                 <Coffee className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="font-black text-sm text-white tracking-tight">POS</h2>
+                <h2 className="font-black text-sm text-white tracking-tight">WarkoPedia POS</h2>
                 <p className="text-[9px] text-gray-400 font-medium">Self-Order Menu</p>
               </div>
             </div>
@@ -306,11 +306,15 @@ export const CustomerQRView: React.FC = () => {
               }}
               className="bg-slate-800 text-white font-bold rounded-lg px-2 py-0.5 border border-slate-700 focus:outline-none cursor-pointer"
             >
-              {tables.map((t) => (
-                <option key={t.id} value={t.id}>
-                  Meja {t.table_number} ({t.zone})
-                </option>
-              ))}
+              {tables.length === 0 ? (
+                <option value="">Belum ada meja</option>
+              ) : (
+                tables.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Meja {t.table_number} ({t.zone})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -412,56 +416,64 @@ export const CustomerQRView: React.FC = () => {
 
             {/* Scrollable Product List */}
             <div className="flex-1 overflow-y-auto p-3 space-y-2">
-              {products
-                .filter((p) => selectedCategory === 'all' || p.category_id === selectedCategory)
-                .map((p) => {
-                  const inCart = cart.find((i) => i.product_id === p.id);
-                  return (
-                    <div
-                      key={p.id}
-                      className="p-2.5 bg-white rounded-2xl border border-gray-200 flex items-center justify-between space-x-3 shadow-2xs hover:border-blue-200 transition-colors"
-                    >
-                      <img
-                        src={p.image_url}
-                        alt={p.name}
-                        className="w-14 h-14 rounded-xl object-cover border border-gray-100 shrink-0"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-bold text-gray-900 text-xs truncate">{p.name}</h4>
-                        <p className="text-[9px] text-gray-500 line-clamp-1 mt-0.5">{p.description}</p>
-                        <span className="font-black text-blue-600 text-[11px] mt-1 block">
-                          Rp {p.base_price.toLocaleString('id-ID')}
-                        </span>
-                      </div>
-
-                      {inCart ? (
-                        <div className="flex items-center space-x-1 bg-gray-50 border border-gray-200 rounded-lg p-0.5 shrink-0">
-                          <button
-                            onClick={() => updateQuantity(p.id, -1)}
-                            className="w-5 h-5 rounded-md bg-white border border-gray-200 text-gray-700 flex items-center justify-center font-bold text-xs hover:bg-gray-100"
-                          >
-                            -
-                          </button>
-                          <span className="text-xs font-black px-1 text-gray-900">{inCart.quantity}</span>
-                          <button
-                            onClick={() => updateQuantity(p.id, 1)}
-                            className="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center font-bold text-xs hover:bg-blue-700"
-                          >
-                            +
-                          </button>
+              {products.filter((p) => selectedCategory === 'all' || p.category_id === selectedCategory).length === 0 ? (
+                <div className="py-16 px-4 text-center text-gray-400 space-y-2">
+                  <Coffee className="w-10 h-10 mx-auto text-gray-300" />
+                  <p className="text-xs font-bold text-gray-600">Menu belum tersedia</p>
+                  <p className="text-[11px] text-gray-400">Outlet sedang menyiapkan daftar menu terbaik untuk Anda.</p>
+                </div>
+              ) : (
+                products
+                  .filter((p) => selectedCategory === 'all' || p.category_id === selectedCategory)
+                  .map((p) => {
+                    const inCart = cart.find((i) => i.product_id === p.id);
+                    return (
+                      <div
+                        key={p.id}
+                        className="p-2.5 bg-white rounded-2xl border border-gray-200 flex items-center justify-between space-x-3 shadow-2xs hover:border-blue-200 transition-colors"
+                      >
+                        <img
+                          src={p.image_url}
+                          alt={p.name}
+                          className="w-14 h-14 rounded-xl object-cover border border-gray-100 shrink-0"
+                          referrerPolicy="no-referrer"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-bold text-gray-900 text-xs truncate">{p.name}</h4>
+                          <p className="text-[9px] text-gray-500 line-clamp-1 mt-0.5">{p.description}</p>
+                          <span className="font-black text-blue-600 text-[11px] mt-1 block tabular-nums">
+                            Rp {p.base_price.toLocaleString('id-ID')}
+                          </span>
                         </div>
-                      ) : (
-                        <button
-                          onClick={() => addToCart(p)}
-                          className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black rounded-lg shadow-xs shrink-0 transition-colors"
-                        >
-                          + Tambah
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+
+                        {inCart ? (
+                          <div className="flex items-center space-x-1 bg-gray-50 border border-gray-200 rounded-lg p-0.5 shrink-0">
+                            <button
+                              onClick={() => updateQuantity(p.id, -1)}
+                              className="w-5 h-5 rounded-md bg-white border border-gray-200 text-gray-700 flex items-center justify-center font-bold text-xs hover:bg-gray-100"
+                            >
+                              -
+                            </button>
+                            <span className="text-xs font-black px-1 text-gray-900">{inCart.quantity}</span>
+                            <button
+                              onClick={() => updateQuantity(p.id, 1)}
+                              className="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center font-bold text-xs hover:bg-blue-700"
+                            >
+                              +
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => addToCart(p)}
+                            className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black rounded-lg shadow-xs shrink-0 transition-colors"
+                          >
+                            + Tambah
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
+              )}
             </div>
 
             {/* Bottom Checkout Action Sheet */}
@@ -635,7 +647,7 @@ export const CustomerQRView: React.FC = () => {
                 Pilih meja tujuan untuk memindahkan seluruh pesanan aktif Meja {selectedTable.table_number}:
               </p>
               
-              <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
                 {tables
                   .filter((t) => t.id !== selectedTable.id && !t.occupied)
                   .map((t) => (

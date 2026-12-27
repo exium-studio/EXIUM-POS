@@ -363,21 +363,21 @@ export const ProductsView: React.FC = () => {
                   <div
                     key={p.id}
                     onClick={() => handleSelectProduct(p)}
-                    className={`p-4 flex items-center justify-between hover:bg-gray-50/80 cursor-pointer transition-colors ${
+                    className={`p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/80 cursor-pointer transition-colors ${
                       isSelected ? 'bg-blue-50/40 border-l-4 border-blue-600' : ''
                     }`}
                   >
-                    <div className="flex items-center space-x-3.5">
+                    <div className="flex items-center space-x-3 sm:space-x-3.5 min-w-0">
                       <img
                         src={p.image_url || 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=500&auto=format&fit=crop&q=60'}
                         alt={p.name}
-                        className="w-14 h-14 rounded-2xl object-cover border border-gray-100 shrink-0 shadow-2xs"
+                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border border-gray-100 shrink-0 shadow-2xs"
                         referrerPolicy="no-referrer"
                       />
-                      <div>
-                        <h5 className="font-black text-gray-900 text-xs">{p.name}</h5>
+                      <div className="min-w-0">
+                        <h5 className="font-black text-gray-900 text-xs truncate">{p.name}</h5>
                         <p className="text-[10px] text-gray-400 mt-0.5 font-mono">{p.sku || p.code}</p>
-                        <div className="flex items-center gap-2 mt-1">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
                           <span className="text-[9px] font-black px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 uppercase">
                             {p.category_name}
                           </span>
@@ -394,8 +394,8 @@ export const ProductsView: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
+                    <div className="flex items-center justify-between sm:justify-end gap-4 pl-15 sm:pl-0 shrink-0">
+                      <div className="text-left sm:text-right tabular-nums">
                         <span className="text-xs font-black text-gray-900 block">
                           Rp {p.base_price.toLocaleString('id-ID')}
                         </span>
@@ -414,14 +414,14 @@ export const ProductsView: React.FC = () => {
                             e.stopPropagation();
                             openEditProduct(p);
                           }}
-                          className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                          className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                           title="Edit Menu"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={(e) => handleDeleteProduct(p, e)}
-                          className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                          className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
                           title="Hapus Menu"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -506,8 +506,8 @@ export const ProductsView: React.FC = () => {
               <button onClick={() => setShowProductModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
             </div>
             
-            <form onSubmit={handleCreateProduct} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs font-semibold text-gray-700 custom-scrollbar">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleCreateProduct} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs font-semibold text-gray-700 custom-scrollbar">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-gray-700 mb-1">Nama Menu (Wajib):</label>
                   <input
@@ -531,7 +531,7 @@ export const ProductsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-gray-700 mb-1">Kategori Menu:</label>
                   <select
@@ -650,7 +650,7 @@ export const ProductsView: React.FC = () => {
               </div>
 
               {/* Toggles */}
-              <div className="flex items-center gap-6 border-y border-slate-100 py-3.5 font-bold text-slate-700">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-6 border-y border-slate-100 py-3.5 font-bold text-slate-700">
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -770,8 +770,8 @@ export const ProductsView: React.FC = () => {
               <button onClick={() => setShowEditProductModal(false)} className="text-slate-400 hover:text-slate-900 font-bold text-sm cursor-pointer">✕</button>
             </div>
             
-            <form onSubmit={handleEditProduct} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs font-semibold text-gray-700 custom-scrollbar">
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleEditProduct} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs font-semibold text-gray-700 custom-scrollbar">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-gray-700 mb-1">Nama Menu (Wajib):</label>
                   <input
@@ -793,7 +793,7 @@ export const ProductsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-gray-700 mb-1">Kategori Menu:</label>
                   <select
@@ -910,7 +910,7 @@ export const ProductsView: React.FC = () => {
                 />
               </div>
 
-              <div className="flex items-center gap-6 border-y border-slate-100 py-3.5 font-bold text-slate-700">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-6 border-y border-slate-100 py-3.5 font-bold text-slate-700">
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"

@@ -31,11 +31,11 @@ export const AccountingView: React.FC = () => {
   }, [activeBranchId]);
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] overflow-y-auto p-6 space-y-6">
+    <div className="flex-1 bg-[#F8FAFC] overflow-y-auto p-4 sm:p-6 space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-gray-900 tracking-tight">Akuntansi & Laporan Keuangan</h2>
+          <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">Akuntansi & Laporan Keuangan</h2>
           <p className="text-xs text-gray-500 font-medium mt-0.5">
             Laporan Laba/Rugi (Profit & Loss), Jurnal Umum otomatis double-entry, dan rekonsiliasi pajak restoran PB1
           </p>
@@ -70,7 +70,7 @@ export const AccountingView: React.FC = () => {
       </div>
 
       {tab === 'pl' && plData && (
-        <div className="max-w-3xl bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-5">
+        <div className="max-w-3xl bg-white rounded-2xl border border-gray-200 shadow-xs p-4 sm:p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-gray-100 pb-3">
             <h4 className="font-black text-gray-900 text-sm">Laporan Laba Rugi (Income Statement)</h4>
             <span className="text-[11px] text-gray-400 font-mono">Bulan Berjalan</span>
@@ -140,17 +140,25 @@ export const AccountingView: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 font-medium text-gray-700">
-                {journal.map((j) => (
-                  <tr key={j.id} className="hover:bg-gray-50/70 transition-colors">
-                    <td className="py-3 px-4 text-gray-500">{new Date(j.created_at).toLocaleDateString('id-ID')}</td>
-                    <td className="py-3 px-4 font-bold text-gray-900">{j.description}</td>
-                    <td className="py-3 px-4 text-green-700 font-mono">{j.debit_account}</td>
-                    <td className="py-3 px-4 text-blue-700 font-mono">{j.credit_account}</td>
-                    <td className="py-3 px-4 font-black text-gray-900 text-right">
-                      Rp {j.amount?.toLocaleString('id-ID')}
+                {journal.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 px-4 text-center text-gray-400 text-xs">
+                      Belum ada entri jurnal akuntansi tercatat.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  journal.map((j) => (
+                    <tr key={j.id} className="hover:bg-gray-50/70 transition-colors">
+                      <td className="py-3 px-4 text-gray-500 whitespace-nowrap">{new Date(j.created_at).toLocaleDateString('id-ID')}</td>
+                      <td className="py-3 px-4 font-bold text-gray-900">{j.description}</td>
+                      <td className="py-3 px-4 text-green-700 font-mono whitespace-nowrap">{j.debit_account}</td>
+                      <td className="py-3 px-4 text-blue-700 font-mono whitespace-nowrap">{j.credit_account}</td>
+                      <td className="py-3 px-4 font-black text-gray-900 text-right tabular-nums whitespace-nowrap">
+                        Rp {j.amount?.toLocaleString('id-ID')}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
