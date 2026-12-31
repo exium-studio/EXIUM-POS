@@ -301,6 +301,7 @@ export interface Shift {
   cash_difference?: number;
   total_cash_sales: number;
   total_non_cash_sales: number;
+  total_petty_cash_in?: number;
   total_petty_cash_out: number;
   status: 'open' | 'closed';
   closing_notes?: string;

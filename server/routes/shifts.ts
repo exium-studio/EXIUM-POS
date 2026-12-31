@@ -75,6 +75,7 @@ shiftsRouter.post('/open', (req, res) => {
     expected_cash: Number(opening_cash) || 0,
     total_cash_sales: 0,
     total_non_cash_sales: 0,
+    total_petty_cash_in: 0,
     total_petty_cash_out: 0,
     status: 'open',
     closing_notes: '',

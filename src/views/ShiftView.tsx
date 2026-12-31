@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePOS } from '../context/POSContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
-import { Clock, DollarSign, ArrowUpRight, ArrowDownLeft, Lock, Unlock, AlertCircle } from 'lucide-react';
+import { DollarSign, Lock, Unlock } from 'lucide-react';
 
 export const ShiftView: React.FC = () => {
   const { activeBranchId, user } = useAuth();
   const { activeShift, refreshShift } = usePOS();
+  const { showToast } = useToast();
   const [shiftsHistory, setShiftsHistory] = useState<any[]>([]);
   const [openingCash, setOpeningCash] = useState<string>('200000');
   const [closingActualCash, setClosingActualCash] = useState<string>('');
@@ -19,7 +21,7 @@ export const ShiftView: React.FC = () => {
   const loadHistory = async () => {
     try {
       const data = await api.get('/shifts/history', { branch_id: activeBranchId });
-      setShiftsHistory(data);
+      setShiftsHistory(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error(e);
     }
@@ -40,59 +42,70 @@ export const ShiftView: React.FC = () => {
       });
       await refreshShift();
       await loadHistory();
+      showToast('Shift kasir berhasil dibuka!', 'success');
     } catch (e: any) {
-      alert(e.message);
+      showToast(e.message || 'Gagal membuka shift', 'error');
     } finally {
       setLoading(false);
     }
   };
 
   const handleCloseShift = async () => {
-    if (!closingActualCash) {
-      alert('Masukkan jumlah uang fisik aktual di laci kas.');
+    if (!activeShift?.id) return;
+    if (closingActualCash === '') {
+      showToast('Masukkan jumlah uang fisik aktual di laci kas.', 'error');
       return;
     }
     setLoading(true);
     try {
-      await api.post('/shifts/close', {
-        shift_id: activeShift?.id,
-        closing_cash_actual: Number(closingActualCash) || 0,
-        notes: closingNotes,
+      await api.post(`/shifts/${activeShift.id}/close`, {
+        actual_cash: Number(closingActualCash) || 0,
+        closing_notes: closingNotes,
+        approved_by: user?.id,
       });
       await refreshShift();
       await loadHistory();
       setClosingActualCash('');
       setClosingNotes('');
+      showToast('Shift kasir berhasil ditutup!', 'success');
     } catch (e: any) {
-      alert(e.message);
+      showToast(e.message || 'Gagal menutup shift', 'error');
     } finally {
       setLoading(false);
     }
   };
 
   const handleCashMovement = async () => {
-    if (!movementAmount || !movementReason) {
-      alert('Mohon isi nominal dan alasan mutasi kas.');
+    if (!activeShift?.id) return;
+    if (!movementAmount || Number(movementAmount) <= 0 || !movementReason.trim()) {
+      showToast('Mohon isi nominal yang valid dan alasan mutasi kas.', 'error');
       return;
     }
     setLoading(true);
     try {
-      await api.post('/shifts/cash-movement', {
-        shift_id: activeShift?.id,
-        type: movementType,
+      await api.post(`/shifts/${activeShift.id}/cash-record`, {
+        type: movementType === 'cash_in' ? 'petty_cash_in' : 'petty_cash_out',
         amount: Number(movementAmount),
-        reason: movementReason,
-        user_name: user?.full_name,
+        reason: movementReason.trim(),
+        user_id: user?.id,
       });
       await refreshShift();
       setMovementAmount('');
       setMovementReason('');
+      showToast('Mutasi kas berhasil disimpan!', 'success');
     } catch (e: any) {
-      alert(e.message);
+      showToast(e.message || 'Gagal menyimpan mutasi kas', 'error');
     } finally {
       setLoading(false);
     }
   };
+
+  const openingCashVal = Number(activeShift?.opening_cash ?? 0);
+  const cashSalesVal = Number(activeShift?.total_cash_sales ?? (activeShift as any)?.cash_sales ?? 0);
+  const pettyInVal = Number(activeShift?.total_petty_cash_in ?? (activeShift as any)?.total_cash_in ?? 0);
+  const pettyOutVal = Number(activeShift?.total_petty_cash_out ?? (activeShift as any)?.total_cash_out ?? 0);
+  const netPettyVal = pettyInVal - pettyOutVal;
+  const expectedCashVal = Number(activeShift?.expected_cash ?? openingCashVal);
 
   return (
     <div className="flex-1 bg-[#F8FAFC] overflow-y-auto p-4 sm:p-6 space-y-6">
@@ -118,10 +131,10 @@ export const ShiftView: React.FC = () => {
               </div>
               <div>
                 <h3 className="font-bold text-gray-900 text-sm">
-                  {activeShift ? `Shift Aktif: ${activeShift.user_name}` : 'Laci Kasir Sedang Tutup'}
+                  {activeShift ? `Shift Aktif: ${activeShift.user_name || 'Kasir'}` : 'Laci Kasir Sedang Tutup'}
                 </h3>
                 <p className="text-[11px] text-gray-500">
-                  {activeShift
+                  {activeShift && activeShift.start_time
                     ? `Dibuka pada ${new Date(activeShift.start_time).toLocaleString('id-ID')}`
                     : 'Buka shift untuk mulai menerima transaksi tunai/omni.'}
                 </p>
@@ -139,26 +152,28 @@ export const ShiftView: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
                   <span className="text-[10px] uppercase font-bold text-gray-400">Modal Awal</span>
-                  <p className="text-sm font-black text-gray-900 mt-1">
-                    Rp {activeShift.opening_cash.toLocaleString('id-ID')}
+                  <p className="text-sm font-black text-gray-900 mt-1 tabular-nums">
+                    Rp {openingCashVal.toLocaleString('id-ID')}
                   </p>
                 </div>
                 <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
                   <span className="text-[10px] uppercase font-bold text-gray-400">Penjualan Tunai</span>
-                  <p className="text-sm font-black text-green-600 mt-1">
-                    Rp {activeShift.cash_sales.toLocaleString('id-ID')}
+                  <p className="text-sm font-black text-green-600 mt-1 tabular-nums">
+                    Rp {cashSalesVal.toLocaleString('id-ID')}
                   </p>
                 </div>
                 <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
                   <span className="text-[10px] uppercase font-bold text-gray-400">Kas Masuk / Keluar</span>
-                  <p className="text-sm font-black text-blue-600 mt-1">
-                    Rp {(activeShift.total_cash_in - activeShift.total_cash_out).toLocaleString('id-ID')}
+                  <p className="text-sm font-black text-blue-600 mt-1 tabular-nums">
+                    {netPettyVal < 0
+                      ? `-Rp ${Math.abs(netPettyVal).toLocaleString('id-ID')}`
+                      : `Rp ${netPettyVal.toLocaleString('id-ID')}`}
                   </p>
                 </div>
                 <div className="p-3 bg-blue-50 rounded-xl border border-blue-100">
                   <span className="text-[10px] uppercase font-bold text-blue-700">Ekspektasi Uang Kas</span>
-                  <p className="text-sm font-black text-blue-900 mt-1">
-                    Rp {activeShift.expected_cash.toLocaleString('id-ID')}
+                  <p className="text-sm font-black text-blue-900 mt-1 tabular-nums">
+                    Rp {expectedCashVal.toLocaleString('id-ID')}
                   </p>
                 </div>
               </div>
@@ -185,7 +200,7 @@ export const ShiftView: React.FC = () => {
                 <button
                   onClick={handleCloseShift}
                   disabled={loading}
-                  className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
+                  className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors disabled:opacity-50"
                 >
                   Tutup Shift & Cetak Laporan X/Z
                 </button>
@@ -205,7 +220,7 @@ export const ShiftView: React.FC = () => {
               <button
                 onClick={handleOpenShift}
                 disabled={loading}
-                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-xs transition-colors"
+                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-xs transition-colors disabled:opacity-50"
               >
                 Buka Shift Sekarang
               </button>
@@ -294,38 +309,52 @@ export const ShiftView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                shiftsHistory.map((s) => (
-                  <tr key={s.id} className="hover:bg-gray-50/70 transition-colors">
-                    <td className="py-3 px-4 font-bold text-gray-900">{s.user_name}</td>
-                    <td className="py-3 px-4 text-gray-500 whitespace-nowrap">{new Date(s.start_time).toLocaleString('id-ID')}</td>
-                    <td className="py-3 px-4 text-gray-500 whitespace-nowrap">
-                      {s.end_time ? new Date(s.end_time).toLocaleString('id-ID') : '-'}
-                    </td>
-                    <td className="py-3 px-4 tabular-nums whitespace-nowrap">Rp {s.opening_cash.toLocaleString('id-ID')}</td>
-                    <td className="py-3 px-4 font-bold text-gray-900 tabular-nums whitespace-nowrap">Rp {s.expected_cash.toLocaleString('id-ID')}</td>
-                    <td className="py-3 px-4 font-bold text-gray-900 tabular-nums whitespace-nowrap">
-                      {s.closing_cash_actual ? `Rp ${s.closing_cash_actual.toLocaleString('id-ID')}` : '-'}
-                    </td>
-                    <td className="py-3 px-4 tabular-nums whitespace-nowrap">
-                      {s.difference === 0 ? (
-                        <span className="text-green-600 font-bold">Pas (Rp 0)</span>
-                      ) : s.difference < 0 ? (
-                        <span className="text-red-600 font-bold">Kurang Rp {Math.abs(s.difference).toLocaleString('id-ID')}</span>
-                      ) : (
-                        <span className="text-blue-600 font-bold">+Rp {s.difference.toLocaleString('id-ID')}</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          s.status === 'open' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'
-                        }`}
-                      >
-                        {s.status.toUpperCase()}
-                      </span>
-                    </td>
-                  </tr>
-                ))
+                shiftsHistory.map((s) => {
+                  const sOpening = Number(s.opening_cash ?? 0);
+                  const sExpected = Number(s.expected_cash ?? sOpening);
+                  const actualVal = s.actual_cash ?? s.closing_cash_actual;
+                  const hasActual = actualVal !== undefined && actualVal !== null;
+                  const rawDiff = s.cash_difference ?? s.difference;
+                  const hasDiff = rawDiff !== undefined && rawDiff !== null && !Number.isNaN(Number(rawDiff));
+                  const diffVal = hasDiff ? Number(rawDiff) : 0;
+
+                  return (
+                    <tr key={s.id} className="hover:bg-gray-50/70 transition-colors">
+                      <td className="py-3 px-4 font-bold text-gray-900">{s.user_name || '-'}</td>
+                      <td className="py-3 px-4 text-gray-500 whitespace-nowrap">
+                        {s.start_time ? new Date(s.start_time).toLocaleString('id-ID') : '-'}
+                      </td>
+                      <td className="py-3 px-4 text-gray-500 whitespace-nowrap">
+                        {s.end_time ? new Date(s.end_time).toLocaleString('id-ID') : '-'}
+                      </td>
+                      <td className="py-3 px-4 tabular-nums whitespace-nowrap">Rp {sOpening.toLocaleString('id-ID')}</td>
+                      <td className="py-3 px-4 font-bold text-gray-900 tabular-nums whitespace-nowrap">Rp {sExpected.toLocaleString('id-ID')}</td>
+                      <td className="py-3 px-4 font-bold text-gray-900 tabular-nums whitespace-nowrap">
+                        {hasActual ? `Rp ${Number(actualVal).toLocaleString('id-ID')}` : '-'}
+                      </td>
+                      <td className="py-3 px-4 tabular-nums whitespace-nowrap">
+                        {!hasDiff ? (
+                          <span className="text-gray-400">-</span>
+                        ) : diffVal === 0 ? (
+                          <span className="text-green-600 font-bold">Pas (Rp 0)</span>
+                        ) : diffVal < 0 ? (
+                          <span className="text-red-600 font-bold">Kurang Rp {Math.abs(diffVal).toLocaleString('id-ID')}</span>
+                        ) : (
+                          <span className="text-blue-600 font-bold">+Rp {diffVal.toLocaleString('id-ID')}</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            s.status === 'open' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'
+                          }`}
+                        >
+                          {(s.status || 'unknown').toUpperCase()}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
