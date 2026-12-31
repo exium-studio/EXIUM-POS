@@ -3,7 +3,6 @@ import http from 'http';
 import path from 'path';
 import cors from 'cors';
 import { WebSocketServer, WebSocket } from 'ws';
-import { createServer as createViteServer } from 'vite';
 
 import { authRouter, getAuthUser } from './server/routes/auth';
 import { branchesRouter } from './server/routes/branches';
@@ -280,6 +279,7 @@ async function startServer() {
 
   // Vite Middleware for development
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
