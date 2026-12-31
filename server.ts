@@ -53,8 +53,8 @@ async function startServer() {
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-  // Seed sample initial transactions only in demo mode (not after production reset)
-  if (!db.getRawDB().is_production_mode && db.get('orders').length === 0) {
+  // Seed sample initial transactions ONLY when a brand-new demo database is created
+  if (db.wasNewlySeeded() && !db.getRawDB().is_production_mode && db.get('orders').length === 0) {
     // 1. Completed order (Es Kopi Susu + Nasi Goreng)
     const seedOrder1: any = {
       id: 'ord-seed-01',
@@ -295,9 +295,16 @@ async function startServer() {
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`=======================================================`);
-    console.log(`NUSANTARA POS ENTERPRISE is running on port ${PORT}`);
+    console.log(`WarkoPedia POS Server is running on port ${PORT}`);
     console.log(`=======================================================`);
   });
+
+  const gracefulShutdown = async () => {
+    await db.flush();
+    server.close(() => process.exit(0));
+  };
+  process.on('SIGTERM', gracefulShutdown);
+  process.on('SIGINT', gracefulShutdown);
 }
 
 startServer();

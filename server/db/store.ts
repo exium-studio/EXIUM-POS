@@ -615,6 +615,7 @@ class DBStore {
   private isSaving = false;
   private saveTimeout: NodeJS.Timeout | null = null;
   private isLocalFallback = false;
+  private newlySeeded = false;
 
   constructor() {
     const dbUrl = process.env.DATABASE_URL?.trim();
@@ -648,17 +649,41 @@ class DBStore {
       try {
         const raw = fs.readFileSync(DB_FILE, 'utf-8');
         this.data = JSON.parse(raw);
+        this.newlySeeded = false;
         console.log('Loaded database state from local pos_db.json file.');
       } catch (err: any) {
-        console.error('Error loading local pos_db.json, seeding initial data:', err?.message || err);
+        console.error('Error loading local pos_db.json, backing up corrupt file and seeding initial data:', err?.message || err);
+        try {
+          fs.renameSync(DB_FILE, `${DB_FILE}.corrupt.${Date.now()}`);
+        } catch {}
         this.data = JSON.parse(JSON.stringify(initialSeedData));
+        this.newlySeeded = true;
         this.writeLocalFile(this.data);
       }
     } else {
       console.log('No existing local database found. Seeding initial data to pos_db.json...');
       this.data = JSON.parse(JSON.stringify(initialSeedData));
+      this.newlySeeded = true;
       this.writeLocalFile(this.data);
     }
+  }
+
+  private async connectPostgresWithRetry(maxAttempts = 10, delayMs = 2000): Promise<void> {
+    if (!this.pool) throw new Error('Pool not initialized');
+    let lastError: any;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        await this.pool.query('SELECT 1');
+        return;
+      } catch (err: any) {
+        lastError = err;
+        if (attempt < maxAttempts) {
+          console.log(`Waiting for PostgreSQL (${attempt}/${maxAttempts})... ${err?.message || ''}`);
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+      }
+    }
+    throw lastError;
   }
 
   public async initialize() {
@@ -670,6 +695,8 @@ class DBStore {
       console.log('Initializing PostgreSQL database...');
 
       try {
+        await this.connectPostgresWithRetry();
+
         // Create schema if not exists
         await this.pool.query(`
           CREATE TABLE IF NOT EXISTS pos_store (
@@ -682,9 +709,10 @@ class DBStore {
         // Check if we already have data in PostgreSQL
         const res = await this.pool.query('SELECT data FROM pos_store WHERE id = 1');
 
-        if (res.rows.length > 0) {
-          console.log('Loading database state from PostgreSQL JSONB...');
+        if (res.rows.length > 0 && res.rows[0]?.data) {
+          console.log('Loading existing database state from PostgreSQL JSONB (preserving data & mode)...');
           this.data = res.rows[0].data;
+          this.newlySeeded = false;
         } else {
           // Check if we can migrate from existing pos_db.json
           if (fs.existsSync(DB_FILE)) {
@@ -698,17 +726,22 @@ class DBStore {
                 [JSON.stringify(localData)]
               );
               this.data = localData;
+              this.newlySeeded = false;
               console.log('Migration successful!');
 
               // Rename the backup file so we don't migrate it again
               fs.renameSync(DB_FILE, `${DB_FILE}.bak`);
             } catch (err: any) {
               console.error('Error during migration of pos_db.json to PostgreSQL, falling back to seed data:', err?.message || err);
-              await this.saveDataToPostgres(initialSeedData);
+              this.data = JSON.parse(JSON.stringify(initialSeedData));
+              this.newlySeeded = true;
+              await this.saveDataToPostgres(this.data);
             }
           } else {
             console.log('No existing database found. Seeding initial data to PostgreSQL...');
-            await this.saveDataToPostgres(initialSeedData);
+            this.data = JSON.parse(JSON.stringify(initialSeedData));
+            this.newlySeeded = true;
+            await this.saveDataToPostgres(this.data);
           }
         }
       } catch (pgError: any) {
@@ -720,13 +753,19 @@ class DBStore {
       }
     }
 
-    // Ensure superadmin role/user and demo password reset only apply in demo mode
+    // Only ensure required structural fields without modifying existing data, passwords, or mode
     let databaseModified = false;
 
-    if (!this.data.roles) this.data.roles = [];
-    if (!this.data.users) this.data.users = [];
+    if (!this.data.roles) {
+      this.data.roles = [];
+      databaseModified = true;
+    }
+    if (!this.data.users) {
+      this.data.users = [];
+      databaseModified = true;
+    }
 
-    if (!this.data.is_production_mode) {
+    if (this.newlySeeded && !this.data.is_production_mode) {
       if (!this.data.roles.find((r: any) => r.id === 'superadmin')) {
         this.data.roles.push({
           id: 'superadmin',
@@ -750,13 +789,6 @@ class DBStore {
         });
         databaseModified = true;
       }
-
-      const ownerUser = this.data.users.find((u: any) => u.username === 'owner');
-      if (ownerUser && ownerUser.password_hash !== '123456') {
-        ownerUser.password_hash = '123456';
-        databaseModified = true;
-        console.log('Owner password successfully reset to 123456');
-      }
     }
 
     if (!this.data.loyalty_config) {
@@ -770,6 +802,21 @@ class DBStore {
     }
 
     if (databaseModified) {
+      await this.saveDataToPostgres(this.data);
+    }
+  }
+
+  public wasNewlySeeded(): boolean {
+    return this.newlySeeded;
+  }
+
+  public async flush(): Promise<void> {
+    if (this.saveTimeout) {
+      clearTimeout(this.saveTimeout);
+      this.saveTimeout = null;
+    }
+    if (this.needsSave) {
+      this.needsSave = false;
       await this.saveDataToPostgres(this.data);
     }
   }
